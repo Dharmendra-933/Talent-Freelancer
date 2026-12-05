@@ -10,6 +10,13 @@ if (is_file(__DIR__ . '/config.local.php')) {
     return;
 }
 
+// Live server: real passwords/keys live OUTSIDE the website folder and outside Git,
+// e.g. /home/CPANELUSER/talentfreelancer-config.php, so auto-deploy never overwrites them.
+if (is_file(dirname(__DIR__) . '/talentfreelancer-config.php')) {
+    require dirname(__DIR__) . '/talentfreelancer-config.php';
+    return;
+}
+
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'talentfreelancer');
 define('DB_USER', 'db_user');

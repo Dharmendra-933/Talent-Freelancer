@@ -1,0 +1,45 @@
+name: Deploy to cPanel
+
+# Runs on every push to main, or manually from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull latest code on the server (cPanel Git Version Control)
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}     # e.g. server123.hostingcompany.com
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}     # cPanel username
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}   # cPanel > Security > Manage API Tokens
+          REPO_PATH: ${{ secrets.CPANEL_REPO_PATH }}  # e.g. /home/CPANELUSER/talentfreelancer.com
+        run: |
+          set -euo pipefail
+          for v in CPANEL_HOST CPANEL_USER CPANEL_TOKEN REPO_PATH; do
+            if [ -z "${!v}" ]; then echo "::error::Secret for $v is not set"; exit 1; fi
+          done
+          RESP=$(curl -sS --fail-with-body --max-time 120 \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            --get "https://${CPANEL_HOST}:2083/execute/VersionControl/update" \
+            --data-urlencode "repository_root=${REPO_PATH}" \
+            --data-urlencode "branch=main")
+          echo "$RESP" | jq '{status, errors, messages, last_update: .data.last_update}'
+          if [ "$(echo "$RESP" | jq -r '.status')" != "1" ]; then
+            echo "::error::cPanel update failed"; exit 1
+          fi
+          echo "Deployed commit ${GITHUB_SHA::7}"
+
+      - name: Check the site responds
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://talentfreelancer.com' }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL/")
+          echo "Home page HTTP $code"
+          if [ "$code" -ge 500 ]; then echo "::error::Site returned $code after deploy"; exit 1; fi
