@@ -20,6 +20,8 @@ DirectoryIndex index.php
 
 # Block library, script and data folders from the web
 RedirectMatch 404 ^/(vendor|scripts|includes)(/|$)
+RedirectMatch 404 /\.git(/|$)
+RedirectMatch 404 /\.(gitignore|cpanel\.yml)$
 RedirectMatch 404 ^/cron/(?!run\.php)
 RedirectMatch 404 /composer\.(json|lock)$
 RedirectMatch 404 /migrate_v\d+\.sql$
