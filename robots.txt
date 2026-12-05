@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin.php
+Disallow: /messages.php
+Disallow: /dashboard.php
+Disallow: /profile-edit.php
+Disallow: /includes/
+Sitemap: https://talentfreelancer.com/sitemap.xml

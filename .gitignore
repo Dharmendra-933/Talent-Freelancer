@@ -1,0 +1,18 @@
+# Local-only config (never deploy)
+config.local.php
+
+# macOS junk
+.DS_Store
+__MACOSX/
+
+# User uploads (keep folder placeholders only)
+uploads/avatars/*
+uploads/logos/*
+uploads/portfolio/*
+uploads/resumes/*
+!uploads/*/index.html
+!uploads/*/.htaccess
+
+# Backups
+backups/
+*.sql.gz
