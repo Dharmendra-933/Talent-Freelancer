@@ -31,6 +31,8 @@ jobs:
       # .ftp-deploy-sync-state.json on the server). The FTP account's home folder
       # is the website folder, so server-dir is ./
       # Files uploaded by users on the live site are never touched.
+      # config.php and the root .htaccess are NOT uploaded: the live copies hold
+      # the real DB password and cPanel's PHP settings. Change them on the server.
       - name: Upload changed files by FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -47,6 +49,9 @@ jobs:
             .github/**
             **/.DS_Store
             config.local.php
+            config.php
+            .htaccess
+            !*/**/.htaccess
             README.md
             DEPLOY.md
             run-local.sh
