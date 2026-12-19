@@ -1,4 +1,4 @@
-name: Deploy to cPanel
+name: Deploy via FTP
 
 # Runs on every push to main, or manually from the Actions tab.
 on:
@@ -14,27 +14,46 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull latest code on the server (cPanel Git Version Control)
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Check FTP secrets are set
         env:
-          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}     # e.g. server123.hostingcompany.com
-          CPANEL_USER: ${{ secrets.CPANEL_USER }}     # cPanel username
-          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}   # cPanel > Security > Manage API Tokens
-          REPO_PATH: ${{ secrets.CPANEL_REPO_PATH }}  # e.g. /home/CPANELUSER/talentfreelancer.com
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          set -euo pipefail
-          for v in CPANEL_HOST CPANEL_USER CPANEL_TOKEN REPO_PATH; do
-            if [ -z "${!v}" ]; then echo "::error::Secret for $v is not set"; exit 1; fi
+          for v in FTP_SERVER FTP_USERNAME FTP_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set (Settings > Secrets and variables > Actions)"; exit 1; fi
           done
-          RESP=$(curl -sS --fail-with-body --max-time 120 \
-            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            --get "https://${CPANEL_HOST}:2083/execute/VersionControl/update" \
-            --data-urlencode "repository_root=${REPO_PATH}" \
-            --data-urlencode "branch=main")
-          echo "$RESP" | jq '{status, errors, messages, last_update: .data.last_update}'
-          if [ "$(echo "$RESP" | jq -r '.status')" != "1" ]; then
-            echo "::error::cPanel update failed"; exit 1
-          fi
-          echo "Deployed commit ${GITHUB_SHA::7}"
+
+      # Uploads only files that changed since the last deploy (tracked in
+      # .ftp-deploy-sync-state.json on the server). The FTP account's home folder
+      # is the website folder, so server-dir is ./
+      # Files uploaded by users on the live site are never touched.
+      - name: Upload changed files by FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: 21
+          protocol: ftps
+          security: loose
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            **/.DS_Store
+            config.local.php
+            README.md
+            DEPLOY.md
+            run-local.sh
+            router.php
+            database.sql
+            migrate_v*.sql
+            scripts/**
 
       - name: Check the site responds
         env:
