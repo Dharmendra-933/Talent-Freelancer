@@ -10,6 +10,42 @@ if (is_post() && input('form') === 'run_cron') {
     flash('success', "Job alerts processed – $n email" . ($n === 1 ? '' : 's') . ' sent.');
     redirect('admin.php?tab=settings');
 }
+// Emails: send a test email to the logged-in admin
+if (is_post() && input('form') === 'test_email') {
+    verify_csrf();
+    $me = current_user();
+    if (send_email($me['email'], 'Test email – ' . SITE_NAME, email_layout('Test email', '<p>If you can read this, email sending works.</p>'))) {
+        flash('success', 'Test email sent to ' . $me['email'] . '. Check the inbox (and spam folder).');
+    } else {
+        $err = q('SELECT error FROM email_log ORDER BY id DESC LIMIT 1')->fetchColumn();
+        flash('error', 'Test email failed: ' . ($err ?: 'unknown error') . ' – fix the SMTP settings on the server.');
+    }
+    redirect('admin.php?tab=emails');
+}
+// Emails: resend the verification link to every member who has not verified yet
+if (is_post() && input('form') === 'resend_verify_all') {
+    verify_csrf();
+    @set_time_limit(600);
+    $users = q("SELECT id, name, email FROM users WHERE role = 'member' AND is_banned = 0 AND email_verified_at IS NULL ORDER BY id")->fetchAll();
+    $sent = 0;
+    $failed = 0;
+    foreach ($users as $u) {
+        if (send_verification_email($u)) {
+            $sent++;
+        } else {
+            $failed++;
+            // Stop at once if the very first email fails: the SMTP setup is broken, not the address.
+            if ($sent === 0) {
+                $err = q('SELECT error FROM email_log ORDER BY id DESC LIMIT 1')->fetchColumn();
+                flash('error', 'Stopped: the first email failed (' . ($err ?: 'unknown error') . '). Fix the SMTP settings and try again.');
+                redirect('admin.php?tab=emails');
+            }
+        }
+    }
+    log_activity('emails_bulk', "Verification email resent to unverified members: $sent sent, $failed failed");
+    flash($failed ? 'info' : 'success', "Verification email sent to $sent member" . ($sent === 1 ? '' : 's') . ($failed ? ", $failed failed (see list below)." : '.'));
+    redirect('admin.php?tab=emails');
+}
 // Settings save
 if (is_post() && input('form') === 'settings') {
     verify_csrf();
@@ -375,6 +411,16 @@ include __DIR__ . '/includes/header.php';
     $view = (int)input('view') ? q('SELECT * FROM email_log WHERE id = ?', [(int)input('view')])->fetch() : null; ?>
     <h1>Emails</h1>
     <p class="muted">Mode: <strong><?= e(cfg('MAIL_MODE', 'mail')) ?></strong><?= cfg('MAIL_MODE') === 'log' ? ' – emails are recorded here but not sent (local mode).' : '' ?><?= cfg('MAIL_MODE') === 'smtp' && !cfg('SMTP_USER') ? ' – ⚠ SMTP login is empty in config.php.' : '' ?></p>
+    <?php $unverified = (int)q("SELECT COUNT(*) FROM users WHERE role = 'member' AND is_banned = 0 AND email_verified_at IS NULL")->fetchColumn(); ?>
+    <div class="card">
+      <form method="post" style="display:inline-block;margin:0 10px 8px 0"><?= csrf_field() ?><input type="hidden" name="form" value="test_email">
+        <button class="btn">Send me a test email</button></form>
+      <?php if ($unverified): ?>
+      <form method="post" style="display:inline-block;margin:0 0 8px" onsubmit="return confirm('Send the verification email to <?= $unverified ?> unverified member(s)?')"><?= csrf_field() ?><input type="hidden" name="form" value="resend_verify_all">
+        <button class="btn btn-primary">Resend verification email to all unverified (<?= $unverified ?>)</button></form>
+      <?php else: ?><span class="muted small">All members have verified their email.</span><?php endif; ?>
+      <p class="small muted" style="margin:4px 0 0">Send a test email first. Only when it arrives, resend to everyone.</p>
+    </div>
     <?php if ($view): ?><div class="card"><p><strong><?= e($view['subject']) ?></strong> → <?= e($view['to_email']) ?></p><iframe srcdoc="<?= e($view['body']) ?>" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px"></iframe></div><?php endif; ?>
     <form class="filter-bar card" method="get"><input type="hidden" name="tab" value="emails"><input type="search" name="q" value="<?= e($search) ?>" placeholder="Search recipient or subject"><button class="btn">Search</button></form>
     <div class="card table-wrap"><table class="table">
