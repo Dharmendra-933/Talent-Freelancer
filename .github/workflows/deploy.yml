@@ -26,6 +26,27 @@ jobs:
           for v in FTP_SERVER FTP_USERNAME FTP_PASSWORD; do
             if [ -z "${!v}" ]; then echo "::error::Secret $v is not set (Settings > Secrets and variables > Actions)"; exit 1; fi
           done
+          case "$FTP_SERVER" in
+            *://*|*/*|*" "*) echo "::error::FTP_SERVER must be only a host name like ftp.example.com (no ftp://, slashes or spaces)"; exit 1;;
+          esac
+
+      - name: Check the FTP port can be reached from GitHub
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          ok=0
+          for h in "$FTP_SERVER" ftp.talentfreelancer.com; do
+            if timeout 15 bash -c "exec 3<>/dev/tcp/$h/21 && head -c 60 <&3" >/tmp/banner 2>/dev/null; then
+              echo "Reached port 21 on ${h}: $(tr -d '\r' </tmp/banner | head -1)"
+            else
+              echo "::warning::Could not reach port 21 on ${h} from GitHub"
+              [ "$h" = "$FTP_SERVER" ] && ok=1
+            fi
+          done
+          if [ $ok -ne 0 ]; then
+            echo "::error::The FTP server does not answer GitHub. Check the FTP_SERVER secret, or ask your host to allow GitHub Actions IPs on port 21 (firewall / cPHulk)."
+            exit 1
+          fi
 
       # Uploads only files that changed since the last deploy (tracked in
       # .ftp-deploy-sync-state.json on the server). The FTP account's home folder
