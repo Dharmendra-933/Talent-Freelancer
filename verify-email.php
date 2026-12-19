@@ -6,7 +6,8 @@ if (is_post() && input('action') === 'resend') {
     $u = require_login();
     if (empty($u['email_verified_at'])) {
         if (rate_limited('verify_resend', 3, 3600)) flash('error', 'Please wait a while before requesting another email.');
-        else { send_verification_email($u); flash('success', 'Verification email sent to ' . $u['email'] . '.'); }
+        elseif (send_verification_email($u)) flash('success', 'Verification email sent to ' . $u['email'] . '. Check your inbox and spam folder.');
+        else flash('error', 'We could not send the email right now. Please try again later or contact us.');
     }
     redirect(dashboard_url());
 }
