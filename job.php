@@ -100,10 +100,7 @@ $canonical = url_job($job);
 $headExtra = job_breadcrumbs($job['title'], $canonical);
 
 if ($accepting) {
-    $parts = array_values(array_filter(array_map('trim', explode(',', $loc))));
-    $country = count($parts) > 2 ? end($parts) : '';
-    $lastPart = end($parts) ?: '';
-    if (in_array(strtolower($lastPart), ['india','in','usa','us','uk','canada','australia','germany','singapore','uae'])) $country = $lastPart;
+    [$parts,$country] = job_address_parts($loc);
     $ld = [
         '@context' => 'https://schema.org', '@type' => 'JobPosting',
         'title' => $job['title'],

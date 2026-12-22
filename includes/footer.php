@@ -19,6 +19,20 @@
     <div class="x-footer-bottom"><button type="button" class="x-install" id="install-app" hidden>📲 Install the app</button><span>© <?= date('Y') ?> <?= e(SITE_NAME) ?>. Free for everyone, forever.</span><span>Made with ❤ for talent everywhere</span></div>
   </div>
 </footer>
+<?php
+$gaId = setting('ga4_id','');
+if (preg_match('/^G-[A-Z0-9]{6,16}$/D',$gaId) && !is_admin() && empty($noIndex)
+    && in_array($current,['index.php','job.php','jobs.php','company.php','companies.php','guides.php','privacy.php'],true)): ?>
+<div class="container" id="tf-consent" data-id="<?= e($gaId) ?>" style="padding-block:16px">
+  <button type="button" class="btn btn-outline" id="tf-choices" hidden>Analytics preferences</button>
+  <div id="tf-prompt" class="card" style="position:fixed;bottom:1rem;left:4%;width:min(92%,480px);z-index:1000;margin:0" hidden>
+    <p>Allow Google Analytics cookies to measure visits to public pages? You can change this choice in the footer. <a href="privacy.php">Privacy</a></p>
+    <button type="button" class="btn btn-outline" id="tf-yes">Allow analytics</button>
+    <button type="button" class="btn btn-outline" id="tf-no">Decline</button>
+  </div>
+</div>
+<script src="assets/js/analytics.js?v=1"></script>
+<?php endif; ?>
 <script src="assets/js/app.js?v=6"></script>
 </body>
 </html>

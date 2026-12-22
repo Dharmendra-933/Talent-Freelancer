@@ -2,6 +2,23 @@
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/job-seo.php';
 require_once __DIR__ . '/includes/guides.php';
+// Change detection for the indexing worker. Only canonical URLs and public listing fingerprints.
+if (input('format') === 'job-changes') {
+    header('Content-Type: application/json');
+    header('X-Robots-Tag: noindex');
+    $changes = [];
+    $sql = "SELECT j.id,j.title,j.description,j.skills,j.job_kind,j.budget_type,j.budget_min,j.budget_max,
+        j.location,j.location_type,j.deadline,j.created_at,COALESCE(c.name,u.name) employer,c.logo,c.website
+        FROM jobs j JOIN users u ON u.id=j.client_id LEFT JOIN companies c ON c.id=j.company_id
+        WHERE ".active_job_sql()." ORDER BY j.id DESC LIMIT 5000";
+    foreach (q($sql) as $row) {
+        [$parts,$country] = job_address_parts(trim((string)$row['location']));
+        if (!$country || ($row['location_type'] !== 'remote' && count($parts)<2)) continue;
+        $changes[SITE_URL.'/'.url_job($row)] = hash('sha256',json_encode($row,JSON_THROW_ON_ERROR));
+    }
+    echo json_encode((object)$changes, JSON_UNESCAPED_SLASHES);
+    exit;
+}
 header('Content-Type: application/xml; charset=utf-8');
 $base = SITE_URL;
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";

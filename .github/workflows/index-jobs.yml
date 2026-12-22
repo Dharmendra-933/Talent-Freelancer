@@ -1,0 +1,39 @@
+name: Notify Google of job changes
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency: google-job-indexing
+jobs:
+  index:
+    if: github.ref == 'refs/heads/main' && vars.GOOGLE_WIF_PROVIDER != '' && vars.GOOGLE_INDEXING_ACCOUNT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .job-state.json
+          key: job-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: job-state-v1-
+      - uses: google-github-actions/auth@v3
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WIF_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_INDEXING_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/indexing
+          create_credentials_file: false
+      - run: python3 scripts/index-jobs.py --publish
+        env:
+          INDEX_TOKEN: ${{ steps.auth.outputs.access_token }}
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('.job-state.json') != ''
+        with:
+          path: .job-state.json
+          key: job-state-v1-${{ github.run_id }}-${{ github.run_attempt }}

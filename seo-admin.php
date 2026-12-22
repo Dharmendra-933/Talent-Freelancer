@@ -12,6 +12,15 @@ $edit = input('edit');
 if (is_post()) {
     verify_csrf();
     try {
+        if (input('action') === 'analytics') {
+            $measurement = strtoupper(input('measurement'));
+            if ($measurement !== '' && !preg_match('/^G-[A-Z0-9]{6,16}$/D', $measurement)) {
+                throw new InvalidArgumentException('Enter a GA4 measurement ID beginning with G-.');
+            }
+            q("INSERT INTO settings(name,value) VALUES ('ga4_id',?) ON DUPLICATE KEY UPDATE value=?", [$measurement,$measurement]);
+            flash('success', $measurement ? 'Analytics ID saved. Tracking requires visitor consent.' : 'Analytics disabled.');
+            redirect('seo-admin.php');
+        }
         if (input('action') === 'metadata' && isset($pages[input('target')])) {
             db()->beginTransaction();
             foreach (['title'=>100,'desc'=>220] as $field=>$limit) {
@@ -80,6 +89,15 @@ include __DIR__.'/includes/header.php';
     <p>Job titles, search descriptions, related jobs and the sitemap update with your listings. No setup or daily form filling required.</p>
     <?php if ($customPages): ?><p>Saved custom settings apply to <?= e(implode(', ', $customPages)) ?>.</p><?php endif; ?>
   </section>
+  <details class="card">
+    <summary>Google Analytics 4 &middot; <?= setting('ga4_id','') ? 'ID configured' : 'Off' ?></summary>
+    <form method="post" class="form">
+      <?= csrf_field() ?><input type="hidden" name="action" value="analytics">
+      <label>Web stream measurement ID<input type="text" name="measurement" maxlength="18" placeholder="G-XXXXXXXXXX" value="<?= e(setting('ga4_id','')) ?>"></label>
+      <p>Only consenting visitors on public pages are measured. Clear the ID to disable tracking.</p>
+      <button class="btn">Save Analytics settings</button>
+    </form>
+  </details>
   <section class="card stack">
     <h2>Active listings</h2>
     <p><?= number_format($stats['openings']) ?> jobs &middot; <?= number_format((int)$stats['hits']) ?> recorded views &middot; <?= number_format($applications) ?> applications &middot; <?= count($pages)-2 ?> collections</p>

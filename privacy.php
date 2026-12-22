@@ -14,8 +14,10 @@ include __DIR__ . '/includes/header.php';
       <li>Content you create: jobs, proposals, reviews and reports.</li>
       <li>A session cookie needed to keep you logged in. We do not use advertising trackers.</li>
     </ul>
+    <h3>Optional analytics</h3>
+    <p>When enabled, Google Analytics loads only after you allow analytics. Google receives public page addresses, device information and online identifiers to measure visits. We store your choice in this browser. Use Analytics preferences in the footer to stop future measurement. You can clear existing cookies in your browser.</p>
     <h3>How we use it</h3>
-    <p>Only to run the marketplace: show your profile and jobs, send notifications, prevent abuse, and reply to support requests. We do not sell your data.</p>
+    <p>To measure visits with permission and run the marketplace, we show your profile and jobs, send notifications, prevent abuse, and reply to support requests. We do not sell your data.</p>
     <h3>What is public</h3>
     <p>Your profile (except email), jobs you post and reviews are public. Proposals – and your email and phone – are visible only to you and the employers whose jobs you apply to.</p>
     <h3>Your rights</h3>

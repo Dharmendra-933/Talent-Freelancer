@@ -121,3 +121,12 @@ function related_openings($condition, $params)
     }
     echo '</section>';
 }
+
+function job_address_parts($loc)
+{
+    $parts = array_values(array_filter(array_map('trim', explode(',', $loc))));
+    $country = count($parts) > 2 ? end($parts) : '';
+    $lastPart = end($parts) ?: '';
+    if (in_array(strtolower($lastPart), ['india','in','usa','us','uk','canada','australia','germany','singapore','uae'])) $country = $lastPart;
+    return [$parts,$country];
+}

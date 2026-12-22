@@ -82,6 +82,13 @@ include __DIR__ . '/includes/header.php';
         <?php if ($c['website']): ?><p><a href="<?= e($c['website']) ?>" target="_blank" rel="nofollow noopener">🌐 Website ↗</a></p><?php endif; ?>
         <?php if ($c['email'] && ($c['show_email'] || $isOwner || is_admin())): ?><p>✉️ <a href="mailto:<?= e($c['email']) ?>"><?= e($c['email']) ?></a><?= !$c['show_email'] ? ' <span class="muted small">(hidden from public)</span>' : '' ?></p><?php endif; ?>
         <?php if ($c['phone'] && ($c['show_phone'] || $isOwner || is_admin())): ?><p>📞 <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $c['phone'])) ?>"><?= e($c['phone']) ?></a><?= !$c['show_phone'] ? ' <span class="muted small">(hidden from public)</span>' : '' ?></p><?php endif; ?>
+        <?php if (!$noIndex && ($isOwner || is_admin())): ?>
+          <details class="small" style="margin:16px 0">
+            <summary>Link to this profile from your careers page</summary>
+            <p>Copy this optional HTML to your own website. The openings here update automatically.</p>
+            <textarea aria-label="Company careers link" readonly rows="5" style="width:100%" onclick="this.select()"><?= e('<a href="'.e($companyUrl).'">View '.e($c['name']).' careers on Talent Freelancer</a>') ?></textarea>
+          </details>
+        <?php endif; ?>
         <?php if ($c['status'] === 'approved'): ?><?= share_buttons(SITE_URL . '/' . url_company($c), $c['name'] . ' is hiring on ' . SITE_NAME) ?><?php endif; ?>
         <?php if (!$c['show_email'] && !$c['show_phone'] && !$isOwner && !is_admin()): ?><p class="small muted">This employer keeps contact details private. Apply to their jobs and they will contact you.</p><?php endif; ?>
       </div>
