@@ -22,7 +22,7 @@ foreach (q("SELECT j.id, j.title FROM jobs j JOIN users u ON u.id=j.client_id WH
 foreach (q("SELECT id, name FROM users WHERE is_banned = 0 AND account_type = 'seeker' AND profile_status = 'approved' ORDER BY id DESC LIMIT 5000")->fetchAll() as $u) {
     echo '<url><loc>' . e($base . '/' . url_profile($u['id'], $u['name'])) . "</loc></url>\n";
 }
-foreach (q("SELECT id, name FROM companies WHERE status = 'approved' ORDER BY id DESC LIMIT 5000")->fetchAll() as $c) {
+foreach (q("SELECT c.id, c.name FROM companies c JOIN users u ON u.id=c.user_id WHERE c.status = 'approved' AND u.is_banned=0 ORDER BY c.id DESC LIMIT 5000")->fetchAll() as $c) {
     echo '<url><loc>' . e($base . '/' . url_company($c)) . "</loc></url>\n";
 }
 echo '</urlset>';

@@ -88,10 +88,10 @@ function salary_from_description($text)
     ]];
 }
 
-function job_breadcrumbs($title, $path)
+function job_breadcrumbs($title, $path, $parentPath = 'jobs.php', $parentTitle = 'Jobs')
 {
     $items = [];
-    foreach ([''=>SITE_NAME, 'jobs.php'=>'Jobs', $path=>$title] as $url=>$name) {
+    foreach ([''=>SITE_NAME, $parentPath=>$parentTitle, $path=>$title] as $url=>$name) {
         $items[] = ['@type'=>'ListItem','position'=>count($items)+1,'name'=>$name,'item'=>SITE_URL.'/'.$url];
     }
     return '<script type="application/ld+json">'.json_encode(['@context'=>'https://schema.org','@type'=>'BreadcrumbList','itemListElement'=>$items], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES).'</script>';

@@ -6,6 +6,7 @@ $navUser = current_user();
 $notifs = $navUser ? notif_count() : 0;
 $pendingTotal = is_admin() ? (int)q("SELECT (SELECT COUNT(*) FROM companies WHERE status='pending') + (SELECT COUNT(*) FROM jobs WHERE status='pending') + (SELECT COUNT(*) FROM users WHERE profile_status='pending')")->fetchColumn() : 0;
 $current = basename($_SERVER['PHP_SELF']);
+if (in_array($current, ['login.php','register.php','forgot-password.php','reset-password.php','verify-email.php','admin.php','dashboard.php','saved.php','alerts.php','notifications.php'], true)) $noIndex = true;
 function nav_active($file, $current) { return $file === $current ? ' class="active"' : ''; }
 ?><!DOCTYPE html>
 <html lang="<?= current_lang() ?>">
@@ -20,7 +21,7 @@ function nav_active($file, $current) { return $file === $current ? ' class="acti
 <meta property="og:title" content="<?= e($pageTitle) ?>">
 <meta property="og:description" content="<?= e($pageDesc) ?>">
 <meta property="og:image" content="<?= e(SITE_URL) ?>/assets/img/logo.png">
-<meta property="og:type" content="website">
+<meta property="og:type" content="<?= $current === 'guides.php' && !empty($guide) ? 'article' : 'website' ?>">
 <meta property="og:url" content="<?= e(isset($canonical) ? SITE_URL . '/' . ltrim($canonical, '/') : SITE_URL . strtok($_SERVER['REQUEST_URI'], '#')) ?>">
 <meta name="twitter:card" content="summary">
 <link rel="manifest" href="manifest.json">

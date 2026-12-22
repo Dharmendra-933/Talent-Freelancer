@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__.'/includes/job-seo.php';
 $id = (int)($_GET['id'] ?? 0);
 $c = q('SELECT c.*, u.is_banned FROM companies c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$id])->fetch();
 $isOwner = $c && (int)$c['user_id'] === uid();
@@ -14,17 +15,32 @@ if (!$c || (($c['status'] !== 'approved' || $c['is_banned']) && !$isOwner && !is
 }
 
 $jobs = q("SELECT j.*, cat.name cat_name, ? company_name, ? company_logo, (SELECT COUNT(*) FROM proposals p WHERE p.job_id = j.id) proposals
-           FROM jobs j LEFT JOIN categories cat ON cat.id = j.category_id
-           WHERE j.company_id = ? AND j.status = 'open' ORDER BY j.created_at DESC", [$c['name'], $c['logo'], $id])->fetchAll();
+           FROM jobs j JOIN users u ON u.id=j.client_id LEFT JOIN categories cat ON cat.id = j.category_id
+           WHERE j.company_id = ? AND " . active_job_sql() . " ORDER BY j.created_at DESC, j.id DESC", [$c['name'], $c['logo'], $id])->fetchAll();
 $rating = user_rating($c['user_id']);
 $totalJobs = (int)q("SELECT COUNT(*) FROM jobs WHERE company_id = ? AND status IN " . PUBLIC_JOB_STATUSES, [$id])->fetchColumn();
 
-$pageTitle = $c['name'] . ' – Company profile & jobs';
+$openCount = count($jobs);
+$noIndex = $c['is_banned'] || $c['status'] !== 'approved';
+$pageTitle = $c['name'] . ($openCount ? ' Jobs and Careers' : ' Company Profile');
 $canonical = url_company($c);
 if (!$isOwner && empty($_SESSION['cv'][$id])) { $_SESSION['cv'][$id] = 1; q('UPDATE companies SET views = views + 1 WHERE id = ?', [$id]); }
-$pageDesc = mb_strimwidth($c['about'] ?: ($c['name'] . ' is hiring on Talent Freelancer.'), 0, 155, '…');
+$intro = $openCount ? "Explore $openCount open " . ($openCount === 1 ? 'job' : 'jobs') . " at " . $c['name'] . '.' : 'View the company profile of ' . $c['name'] . '.';
+$pageDesc = mb_strimwidth(trim($intro . ' ' . preg_replace('/\s+/u', ' ', (string)$c['about'])), 0, 155, '...');
+if (!$noIndex) {
+    $companyUrl = SITE_URL . '/' . $canonical;
+    $org = array_filter(['@type'=>'Organization', 'name'=>$c['name'], 'description'=>$c['about'],
+        'logo'=>$c['logo'] ? SITE_URL.'/uploads/logos/'.rawurlencode($c['logo']) : null,
+        'url'=>preg_match('~^https?://~i', (string)$c['website']) ? $c['website'] : null]);
+    $headExtra = job_breadcrumbs($c['name'], $canonical, 'companies.php', 'Companies');
+    $headExtra .= '<script type="application/ld+json">'.json_encode([
+        '@context'=>'https://schema.org', '@type'=>'WebPage', 'name'=>$pageTitle, 'url'=>$companyUrl,
+        'description'=>$pageDesc, 'mainEntity'=>$org
+    ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES).'</script>';
+}
 include __DIR__ . '/includes/header.php';
 ?>
+<nav class="container" aria-label="Breadcrumb" style="padding-block:16px"><a href="./">Home</a> / <a href="companies.php">Companies</a> / <?= e($c['name']) ?></nav>
 <section class="company-hero">
   <div class="container company-hero-inner">
     <?= company_logo_html($c, 96) ?>

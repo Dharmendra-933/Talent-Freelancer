@@ -282,7 +282,7 @@ include __DIR__ . '/includes/header.php';
         <h3><?= e(t('About the company')) ?></h3>
         <div class="proposal-head">
           <?= company_logo_html(['name' => $job['company_name'] ?: $job['client_name'], 'logo' => $job['company_logo']], 44) ?>
-          <div><a href="<?= $job['co_id'] ? 'company.php?id=' . (int)$job['co_id'] : 'profile.php?id=' . (int)$job['client_id'] ?>"><strong><?= e($job['company_name'] ?: $job['client_name']) ?></strong></a> <span class="verified small">✔</span>
+          <div><a href="<?= $job['co_id'] ? e(url_company(['id'=>$job['co_id'], 'name'=>$job['company_name']])) : 'profile.php?id=' . (int)$job['client_id'] ?>"><strong><?= e($job['company_name'] ?: $job['client_name']) ?></strong></a> <span class="verified small">✔</span>
             <?php if ($clientRating['cnt']): ?><br><?= stars($clientRating['avg_rating']) ?> <span class="small muted">(<?= (int)$clientRating['cnt'] ?>)</span><?php endif; ?></div>
         </div>
         <ul class="facts">
@@ -316,6 +316,19 @@ include __DIR__ . '/includes/header.php';
 <?php if ($accepting): ?>
 <section class="container section" style="display:grid;gap:18px">
   <?php related_openings('j.id <> ? AND j.category_id = ?', [$id, $job['category_id']]); ?>
+  <?php require_once __DIR__.'/includes/guides.php';
+  $matches = [];
+  foreach (career_guides() as $guideSlug=>$article) {
+      if (mb_stripos($job['title'], $article['keyword']) !== false) $matches[$guideSlug] = $article['title'];
+  } ?>
+  <?php if ($matches): ?>
+    <section class="card" style="margin:0">
+      <h2>Prepare for this role</h2>
+      <?php foreach (array_slice($matches,0,3,true) as $guideSlug=>$guideTitle): ?>
+        <p><a href="guides.php?article=<?= e($guideSlug) ?>"><?= e($guideTitle) ?></a></p>
+      <?php endforeach; ?>
+    </section>
+  <?php endif; ?>
   <a href="guides.php">Career guides and interview preparation</a>
 </section>
 <?php endif; include __DIR__ . '/includes/footer.php'; ?>

@@ -17,6 +17,7 @@ if ($guide) {
         'description'=>$pageDesc,'url'=>SITE_URL.'/'.$canonical,
         'author'=>['@type'=>'Organization','name'=>SITE_NAME,'url'=>SITE_URL]
     ], JSON_HEX_TAG).'</script>';
+    $headExtra .= job_breadcrumbs($pageTitle, $canonical, 'guides.php', 'Career guides');
 } elseif ($slug !== '') {
     http_response_code(404);
     $noIndex = true;
