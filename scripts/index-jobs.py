@@ -47,8 +47,21 @@ def removed(url):
 
 
 def main():
-    with urlopen(SITE + "/sitemap.php?format=job-changes", timeout=30) as response:
-        current = validated(json.load(response))
+    for path in ["/job-feed.php", "/sitemap.php?format=job-changes"]:
+        request = Request(SITE + path, headers={"Accept": "application/json",
+            "User-Agent": "TalentFreelancer-JobSync/1.0", "Cache-Control": "no-cache"})
+        try:
+            with urlopen(request, timeout=30) as response:
+                raw = response.read()
+                if raw.lstrip().startswith(b"{"):
+                    current = validated(json.loads(raw))
+                    break
+                print("Unexpected feed format", response.status, response.headers.get("Content-Type"), len(raw))
+        except HTTPError as error:
+            print("Feed unavailable", error.code)
+        time.sleep(2)
+    else:
+        raise RuntimeError("No valid job feed. No notifications sent.")
     previous = validated(json.loads(STATE.read_text())) if STATE.exists() else {}
     pending = list(changes(current, previous))
     print(f"{len(current)} eligible jobs, {len(pending)} changes to check")
