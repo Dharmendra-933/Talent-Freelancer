@@ -20,7 +20,7 @@
   </div>
 </footer>
 <?php
-$gaId = setting('ga4_id','');
+$gaId = analytics_measurement_id();
 if (preg_match('/^G-[A-Z0-9]{6,16}$/D',$gaId) && !is_admin() && empty($noIndex)
     && in_array($current,['index.php','job.php','jobs.php','company.php','companies.php','guides.php','privacy.php'],true)): ?>
 <div class="container" id="tf-consent" data-id="<?= e($gaId) ?>" style="padding-block:16px">

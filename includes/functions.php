@@ -713,3 +713,9 @@ function platform_disclaimer()
 {
     return '<div class="disclaimer small">ℹ️ ' . e(t(SITE_NAME . ' is only a listing platform. Contact, interviews, contracts and payments happen directly between users – please check details yourself and never pay anyone to get a job.')) . ' <a href="terms.php">' . e(t('Terms')) . '</a></div>';
 }
+
+function analytics_measurement_id()
+{
+    $default = SITE_URL === 'https://talentfreelancer.com' ? 'G-KNL1L0HNCW' : '';
+    return setting('ga4_id', $default);
+}

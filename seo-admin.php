@@ -90,10 +90,10 @@ include __DIR__.'/includes/header.php';
     <?php if ($customPages): ?><p>Saved custom settings apply to <?= e(implode(', ', $customPages)) ?>.</p><?php endif; ?>
   </section>
   <details class="card">
-    <summary>Google Analytics 4 &middot; <?= setting('ga4_id','') ? 'ID configured' : 'Off' ?></summary>
+    <summary>Google Analytics 4 &middot; <?= analytics_measurement_id() ? 'ID configured' : 'Off' ?></summary>
     <form method="post" class="form">
       <?= csrf_field() ?><input type="hidden" name="action" value="analytics">
-      <label>Web stream measurement ID<input type="text" name="measurement" maxlength="18" placeholder="G-XXXXXXXXXX" value="<?= e(setting('ga4_id','')) ?>"></label>
+      <label>Web stream measurement ID<input type="text" name="measurement" maxlength="18" placeholder="G-XXXXXXXXXX" value="<?= e(analytics_measurement_id()) ?>"></label>
       <p>Only consenting visitors on public pages are measured. Clear the ID to disable tracking.</p>
       <button class="btn">Save Analytics settings</button>
     </form>
