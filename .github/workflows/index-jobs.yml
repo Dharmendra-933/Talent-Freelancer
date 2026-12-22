@@ -1,8 +1,6 @@
 name: Notify Google of job changes
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '27 4 * * *'
 permissions:
   contents: read
   id-token: write
@@ -27,13 +25,31 @@ jobs:
           workload_identity_provider: ${{ vars.GOOGLE_WIF_PROVIDER }}
           service_account: ${{ vars.GOOGLE_INDEXING_ACCOUNT }}
           token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/indexing
+          access_token_scopes: https://www.googleapis.com/auth/siteverification.verify_only
           create_credentials_file: false
-      - run: python3 scripts/index-jobs.py --publish
+      - name: Verify only the Talent Freelancer URL prefix
         env:
-          INDEX_TOKEN: ${{ steps.auth.outputs.access_token }}
-      - uses: actions/cache/save@v4
-        if: always() && hashFiles('.job-state.json') != ''
-        with:
-          path: .job-state.json
-          key: job-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          VERIFY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import os, re, json, urllib.request as http, urllib.error
+          site = {'type':'SITE', 'identifier':'https://talentfreelancer.com/'}
+          def post(path, data):
+              request = http.Request('https://www.googleapis.com/siteVerification/v1/'+path,
+                  data=json.dumps(data).encode(), headers={'Content-Type':'application/json',
+                  'Authorization':'Bearer '+os.environ['VERIFY_TOKEN']})
+              try:
+                  with http.urlopen(request,timeout=20) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  print(json.load(error)['error']['message'])
+                  raise
+          name = post('token', {'site':site,'verificationMethod':'FILE'})['token']
+          assert re.fullmatch(r'google[a-f0-9]+[.]html',name)
+          print('Public verification file:',name)
+          if os.path.isfile(name):
+              with http.urlopen(site['identifier']+name,timeout=20) as page:
+                  assert page.read().decode().strip() == 'google-site-verification: '+name
+              result = post('webResource?verificationMethod=FILE', {'site':site})
+              print('Verified property:',result['site']['identifier'])
+          PY
