@@ -63,8 +63,17 @@ def main():
         payload = json.dumps({"url": url, "type": action}).encode()
         request = Request(ENDPOINT, data=payload, headers={
             "Content-Type": "application/json", "Authorization": "Bearer " + token})
-        with build_opener(NoRedirect).open(request, timeout=30) as response:
-            if response.status != 200:
+        try:
+            response = build_opener(NoRedirect).open(request, timeout=30)
+        except HTTPError as error:
+            detail = error.read(8192)
+            try:
+                message = json.loads(detail)['error']['message']
+            except (ValueError, TypeError, KeyError):
+                message = error.reason
+            raise RuntimeError(f"Indexing API {error.code} for {url}: {message}") from None
+        with response as accepted:
+            if accepted.status != 200:
                 raise RuntimeError("Google did not accept the notification")
         if action == "URL_UPDATED":
             previous[url] = current[url]
