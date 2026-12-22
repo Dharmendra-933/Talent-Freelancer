@@ -37,7 +37,7 @@ function social_public_text($value,$limit)
     // Reject contacts, links, identifiers and unsupported glyphs instead of guessing how to redact them.
     $value=trim((string)$value);
     if ($value==='' || strlen($value)>$limit || !preg_match('~^[a-zA-Z0-9 &()+/.,\'-]+$~D',$value)
-        || preg_match('~[0-9].*[0-9].*[0-9]|www|https?|\b(?:call|phone|whatsapp|email|aadhaar|aadhar|gmail|contact|address|street|road|flat|sector|lane|plot|house|dob|resume|mobile)\b|[a-z0-9]\.[a-z]{2,}\b~i',$value)) return '';
+        || preg_match('~[0-9].*[0-9].*[0-9]|www|https?|\b(?:call|phone|whatsapp|email|aadhaar|aadhar|gmail|contact|address|street|road|flat|sector|lane|plot|house|dob|resume|mobile(?!\s+(?:app|developer|development)\b))\b|[a-z0-9]\.[a-z]{2,}\b~i',$value)) return '';
     return $value;
 }
 
@@ -72,7 +72,13 @@ function social_payload($row,$private=false)
         FROM jobs j JOIN users u ON u.id=j.client_id JOIN companies c ON c.id=j.company_id AND c.user_id=j.client_id
         WHERE j.id=? AND j.client_id=? AND c.status='approved' AND u.account_type='employer' AND ".active_job_sql(),[$id,$owner])->fetch();
     if (!$j) return null;
-    $title=social_public_text($j['title'],56);
+    return social_job_card($j,$id,(int)$row['id']);
+}
+
+function social_job_card($j,$id,$design)
+{
+    $clean=str_ireplace(['node.js','next.js','react.js','vue.js'],['Node JS','Next JS','React JS','Vue JS'],$j['title']);
+    $title=social_public_text($clean,56);
     $company=social_public_text($j['name'],38);
     if (!$title || !$company || preg_match('/[^ ]{25}/',$title)) return null;
     $city=strtolower(trim(explode('(',explode(',',(string)$j['location'])[0])[0]));
@@ -92,7 +98,7 @@ function social_payload($row,$private=false)
     $facts=[implode('  |  ',array_filter([$location,$kind,$exp]))];
     if ($pay) $facts[]=$pay;
     $url=SITE_URL.'/job/'.$id;
-    $lead=['Job alert','Now hiring','Open role'][$row['id']%3];
+    $lead=['Job alert','Now hiring','Open role'][$design%3];
     return ['kind'=>'job','title'=>$title,'subtitle'=>$company,'facts'=>$facts,'url'=>$url,
         'caption'=>"$lead: $title at $company\n".implode("\n",$facts)."\nApply: $url\n#TalentFreelancer #Hiring"];
 }

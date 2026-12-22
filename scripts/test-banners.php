@@ -21,4 +21,12 @@ foreach([$student,$job] as $data) {
         $seen[$key]=true;
     }
 }
-echo "Passed privacy, rotation and 30 PNG rendering checks\n";
+$styles=[];
+foreach(range(0,35) as $i) $styles[]=banner_style($i);
+expect_banner(count(array_unique($styles))===36,'Duplicate style');
+foreach(BANNER_FORMATS as $format=>[$label,$width,$height]) {
+    $png=banner_png($job,17,$format);
+    $size=getimagesizefromstring($png);
+    expect_banner($size[0]===$width && $size[1]===$height,'Wrong format: '.$label);
+}
+echo "Passed privacy, 36 styles and all sizes\n";

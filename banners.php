@@ -47,14 +47,14 @@ try {
         $data=$row['phase']==='draft' ? social_payload($row,true) : social_valid($row);
     }
     if (!is_post() && (input('sample')!=='' || input('png')!=='' || input('thumbnail')==='1')) session_write_close();
-    if ($admin && input('sample')!=='' && ctype_digit(input('sample')) && (int)input('sample')<12) {
+    if ($admin && input('sample')!=='' && ctype_digit(input('sample')) && (int)input('sample')<36) {
         $n=(int)input('sample');
-        $sample=$n<6
-          ? ['kind'=>'job','title'=>['PHP Developer','Social Media Manager','Support Executive','Graphic Designer','Data Analyst','Frontend Developer'][$n],
+        $sample=intdiv($n,6)%2===0
+          ? ['kind'=>'job','title'=>['PHP Developer','Social Media Manager','Support Executive','Graphic Designer','Data Analyst','Frontend Developer'][$n%6],
              'subtitle'=>'Sample vacancy','facts'=>['Gurugram  /  Full-time','Example only'],'url'=>SITE_URL.'/jobs.php']
-          : ['kind'=>'student','title'=>['Ananya!','Riya!','Aditya!','Rahul!','Priya!','Aman!'][$n-6],
+          : ['kind'=>'student','title'=>['Ananya!','Riya!','Aditya!','Rahul!','Priya!','Aman!'][$n%6],
              'subtitle'=>'Welcome to Talent Freelancer','facts'=>['BCA  /  Fresher','Excel  +  Graphic Design']];
-        $png=banner_png($sample,$n);
+        $png=banner_png($sample,$n,'square',input('size')==='thumb');
         header('Content-Type: image/png');
         echo $png; exit;
     }
@@ -67,7 +67,8 @@ try {
         if (!$data || !hash_equals(social_digest($data,$row),input('png'))) {
             http_response_code(404); exit('Preview expired');
         }
-        $png=banner_png($data,social_design($row));
+        $format=$row['phase']==='draft' && isset(BANNER_FORMATS[input('format')]) ? input('format') : 'square';
+        $png=banner_png($data,social_design($row),$format);
         header('Content-Type: image/png');
         if (input('download')==='1') header('Content-Disposition: attachment; filename="talent-banner.png"');
         echo $png; exit;
@@ -94,6 +95,16 @@ include __DIR__.'/includes/header.php';
 <div class="tf-studio">
 <?php if ($admin && !$row): ?>
   <h1>Social media manager</h1>
+  <section class="card">
+    <h2>Your banner library</h2>
+    <p>Live job alerts, anonymous student welcomes, career posts and festival designs. Private drafts stay with their owners.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      <a class="btn" href="banner-library.php">All job banners</a>
+      <a class="btn btn-outline" href="banner-library.php?group=students">Student banners</a>
+      <a class="btn btn-outline" href="banner-library.php?group=all">Generate all &amp; ZIP</a>
+      <a class="btn btn-outline" href="banner-library.php?group=calendar">Calendar</a>
+    </div>
+  </section>
   <div class="card">
     <h2>Facebook posting is <?= social_enabled()?'on':'off' ?></h2>
     <p><?= social_page()?'Page '.e(social_page()):'No Page connected. Private previews are available.' ?> &middot; Maximum 3 posts per day, at least 3 hours apart. Requires the scheduled worker.</p>
@@ -105,10 +116,10 @@ include __DIR__.'/includes/header.php';
   <?php if (banner_ready()): ?>
   <section class="card">
     <h2>Design gallery</h2>
-    <p>Fictional examples only. No student photos or contact details are used. Open a design to inspect it.</p>
+    <p>36 styles. Fictional examples only. No student photos or contact details are used. Open a design to inspect it.</p>
     <div class="tf-list">
-      <?php for ($sample=0;$sample<12;$sample++): ?>
-        <a href="banners.php?sample=<?= $sample ?>"><img alt="<?= $sample<6?'Job alert':'Welcome' ?> example <?= 1+$sample%6 ?>" loading="lazy" src="banners.php?sample=<?= $sample ?>"></a>
+      <?php for ($sample=0;$sample<36;$sample++): ?>
+        <a href="banners.php?sample=<?= $sample ?>"><img alt="<?= intdiv($sample,6)%2===0?'Job alert':'Welcome' ?> example <?= 1+$sample ?>" loading="lazy" src="banners.php?sample=<?= $sample ?>&amp;size=thumb"></a>
       <?php endfor; ?>
     </div>
   </section>
@@ -141,6 +152,11 @@ include __DIR__.'/includes/header.php';
       <img alt="<?= e($data['title']) ?>" src="banners.php?card=<?= (int)$id ?>&amp;png=<?= $digest ?>">
       <a class="btn btn-outline" href="banners.php?card=<?= (int)$id ?>&amp;png=<?= $digest ?>&amp;download=1">Download PNG</a>
       <?php if ($draft): ?>
+      <details style="margin:12px 0"><summary>Download other sizes</summary>
+        <?php foreach(BANNER_FORMATS as $code=>[$name,$width,$height]): if ($code==='square') continue; ?>
+          <p><a href="banners.php?card=<?= (int)$id ?>&amp;png=<?= $digest ?>&amp;download=1&amp;format=<?= $code ?>"><?= e($name) ?> (<?= $width ?> x <?= $height ?>)</a></p>
+        <?php endforeach; ?>
+      </details>
       <form method="post" style="display:inline-block;margin-top:8px">
         <?= csrf_field() ?><input type="hidden" name="card" value="<?= (int)$id ?>">
         <button class="btn" name="action" value="rotate">Try another design</button>
