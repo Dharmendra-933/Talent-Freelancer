@@ -32,6 +32,7 @@ $skillsMarquee = ['Web Development', 'UI/UX Design', 'Accounting', 'Content Writ
 $canonical = '/';
 $pageTitle = 'Find Jobs, Remote Work & Freelance Projects';
 $pageDesc = 'Browse job openings by city, category and work type. Explore employer profiles, compare requirements and apply free on Talent Freelancer.';
+seo_metadata('home', $pageTitle, $pageDesc);
 $bodyClass = 'home';
 $headExtra = '<script type="application/ld+json">' . json_encode([
     ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => SITE_NAME, 'url' => SITE_URL, 'logo' => SITE_URL . '/assets/img/logo.png', 'email' => SITE_EMAIL],

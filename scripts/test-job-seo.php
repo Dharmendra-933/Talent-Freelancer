@@ -36,9 +36,13 @@ INSERT INTO jobs VALUES
 (2,'open',NULL,'Delhi','onsite',3,'fulltime'),
 (1,'closed',NULL,'Delhi','onsite',3,'fulltime'),
 (1,'open','2000-01-01','Delhi','onsite',3,'fulltime');");
+$db->exec("ALTER TABLE jobs ADD COLUMN experience TEXT;
+ALTER TABLE jobs ADD COLUMN title TEXT;
+UPDATE jobs SET title='Analyst (Fresher)' WHERE location_type != 'remote';
+INSERT INTO jobs VALUES (1,'open',NULL,'Gurgaon','onsite',NULL,'other','expert','Accountant');");
 $topics = job_topics();
-check(count($topics) === 5, 'Unexpected topic');
-foreach (['jobs-in-gurgaon'=>2,'jobs-category-3-web-design'=>4,'jobs-fulltime'=>2,'jobs-freelance'=>2,'jobs-remote'=>2] as $key=>$expected) {
+check(count($topics) === 6, 'Unexpected topic');
+foreach (['freshers-jobs-in-gurgaon'=>2,'jobs-in-gurgaon'=>3,'jobs-category-3-web-design'=>4,'jobs-fulltime'=>2,'jobs-freelance'=>2,'jobs-remote'=>2] as $key=>$expected) {
     [, $sql, $arg] = $topics[$key];
     $count = q('SELECT COUNT(*) FROM jobs j JOIN users u ON u.id=j.client_id WHERE '.active_job_sql().' AND '.$sql, [$arg])->fetchColumn();
     check((int)$count === $expected, $key);

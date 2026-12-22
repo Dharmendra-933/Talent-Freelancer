@@ -8,11 +8,11 @@
     </div>
     <div class="x-footer-grid">
       <div class="x-footer-brand">
-        <img src="assets/img/logo.png" alt="<?= e(SITE_NAME) ?>" height="48" class="logo-white">
+        <img src="assets/img/logo.png" alt="<?= e(SITE_NAME) ?>" height="48" width="116" decoding="async" loading="lazy" class="logo-white">
         <p><?= e(t('The 100% free marketplace for jobs and freelance projects. Approved companies. Reviewed listings. Zero commission.')) ?></p>
         <a class="x-mail" href="mailto:<?= e(SITE_EMAIL) ?>">✉ <?= e(SITE_EMAIL) ?></a>
       </div>
-      <div><h4><?= e(t('Job seekers')) ?></h4><a href="jobs.php"><?= e(t('Browse jobs')) ?></a><a href="companies.php"><?= e(t('Companies')) ?></a><a href="register.php?type=seeker"><?= e(t('Create profile')) ?></a><a href="cv-templates.php"><?= e(t('Resume builder')) ?></a><a href="safety.php"><?= e(t('Safety tips')) ?></a></div>
+      <div><h4><?= e(t('Job seekers')) ?></h4><a href="jobs.php"><?= e(t('Browse jobs')) ?></a><a href="companies.php"><?= e(t('Companies')) ?></a><a href="register.php?type=seeker"><?= e(t('Create profile')) ?></a><a href="guides.php">Career guides</a><a href="cv-templates.php"><?= e(t('Resume builder')) ?></a><a href="safety.php"><?= e(t('Safety tips')) ?></a></div>
       <div><h4><?= e(t('Employers')) ?></h4><a href="register.php?type=employer"><?= e(t('Register company')) ?></a><a href="post-job.php"><?= e(t('Post a job')) ?></a><a href="freelancers.php"><?= e(t('Find talent')) ?></a></div>
       <div><h4><?= e(t('Company')) ?></h4><a href="about.php"><?= e(t('About & FAQ')) ?></a><a href="contact.php"><?= e(t('Contact')) ?></a><a href="terms.php"><?= e(t('Terms')) ?></a><a href="privacy.php"><?= e(t('Privacy')) ?></a></div>
     </div>

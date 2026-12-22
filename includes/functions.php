@@ -249,7 +249,7 @@ function avatar_html($user, $size = 48)
     $url = avatar_url($user);
     $s = (int)$size;
     if ($url) {
-        return '<img class="avatar" src="' . e($url) . '" alt="' . e($user['name']) . '" width="' . $s . '" height="' . $s . '" style="width:' . $s . 'px;height:' . $s . 'px">';
+        return '<img decoding="async" class="avatar" src="' . e($url) . '" alt="' . e($user['name']) . '" width="' . $s . '" height="' . $s . '" style="width:' . $s . 'px;height:' . $s . 'px">';
     }
     $initials = '';
     foreach (array_slice(preg_split('/\s+/', trim($user['name'])), 0, 2) as $p) {
@@ -471,7 +471,7 @@ function company_logo_html($company, $size = 48)
 {
     $s = (int)$size;
     if (!empty($company['logo'])) {
-        return '<img class="company-logo" src="uploads/logos/' . e(rawurlencode($company['logo'])) . '" alt="' . e($company['name']) . '" style="width:' . $s . 'px;height:' . $s . 'px">';
+        return '<img loading="lazy" decoding="async" class="company-logo" src="uploads/logos/' . e(rawurlencode($company['logo'])) . '" alt="' . e($company['name']) . '" style="width:' . $s . 'px;height:' . $s . 'px">';
     }
     return '<span class="company-logo company-logo-initial" style="width:' . $s . 'px;height:' . $s . 'px;font-size:' . round($s * 0.42) . 'px">' . e(mb_strtoupper(mb_substr($company['name'] ?? '?', 0, 1))) . '</span>';
 }

@@ -58,11 +58,12 @@ $noIndex = (bool)$filtered || !$total;
 if ($page > 1 && !$jobs) http_response_code(404);
 $pageTitle = ($qtext !== '' ? 'Jobs for "' . $qtext . '"' : $heading) . ($page > 1 ? ' - Page '.$page : '');
 $pageDesc = $heading . ' - Browse ' . number_format($total) . ' openings. Compare employers, skills and work arrangements, then apply free.';
+if (!$filtered && $page === 1) seo_metadata($topic ? $path : 'jobs', $pageTitle, $pageDesc);
 if (!$filtered) $canonical = ($topic ? 'jobs.php?topic='.$path : 'jobs.php') . ($page > 1 ? ($topic ? '&' : '?').'page='.$page : '');
 if ($topic && !$filtered) $headExtra = job_breadcrumbs($heading, $canonical);
 include __DIR__ . '/includes/header.php';
 ?>
-<?php $hero = ['eyebrow' => 'Find work', 'title' => $heading, 'sub' => 'Jobs and freelance projects from approved companies. Apply free – no credits, no fees.']; include __DIR__ . '/includes/page-hero.php'; ?>
+<?php $hero = ['eyebrow' => 'Find work', 'title' => $heading, 'sub' => 'Jobs and freelance projects from approved companies. Apply free – no credits, no fees.']; if (isset($topic[3])) $hero['sub'] = $topic[3]; include __DIR__ . '/includes/page-hero.php'; ?>
 <section class="section">
   <div class="container browse-layout">
     <aside>

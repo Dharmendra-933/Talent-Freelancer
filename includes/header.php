@@ -34,17 +34,18 @@ function nav_active($file, $current) { return $file === $current ? ' class="acti
 <script>document.documentElement.className += " js";</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..900&display=swap">
 <link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">
 <header class="site-header" id="site-header">
   <div class="container nav-wrap">
-    <a href="index.php" class="brand"><img src="assets/img/logo.png" alt="<?= e(SITE_NAME) ?>" height="44" class="logo-color"><img src="assets/img/logo.png" alt="" height="44" class="logo-white" aria-hidden="true"></a>
+    <a href="index.php" class="brand"><img src="assets/img/logo.png" alt="<?= e(SITE_NAME) ?>" height="44" width="106" class="logo-color"><img src="assets/img/logo.png" alt="" height="44" width="106" class="logo-white" aria-hidden="true"></a>
     <a class="lang-switch" href="<?= e(lang_switch_url(current_lang() === 'hi' ? 'en' : 'hi')) ?>" title="Language"><?= current_lang() === 'hi' ? 'EN' : 'हिं' ?></a>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false">☰</button>
     <nav class="main-nav">
       <?php if (is_admin()): ?>
+        <a href="seo-admin.php"<?= nav_active('seo-admin.php', $current) ?>>SEO</a>
         <a href="admin.php"<?= nav_active('admin.php', $current) ?>><?= e(t('Admin Dashboard')) ?><?php if ($pendingTotal): ?> <span class="badge"><?= $pendingTotal ?></span><?php endif; ?></a>
         <a href="jobs.php"<?= nav_active('jobs.php', $current) ?>><?= e(t('Jobs')) ?></a>
         <a href="freelancers.php"<?= nav_active('freelancers.php', $current) ?>><?= e(t('Talent')) ?></a>
