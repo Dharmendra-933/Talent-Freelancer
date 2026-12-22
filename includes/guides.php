@@ -21,6 +21,7 @@ function career_guides($admin = false)
             'body'=>"## Ask what changed\nAn interviewer says clicks fell last month. Ask whether the comparison covers equal periods and the same pages, country and devices. Check whether a seasonal hiring campaign ended.\n\n## Work through the numbers\nImagine a page received 10,000 impressions and 500 clicks in May. In June it received 10,000 impressions and 300 clicks. Click-through rate fell from 5% to 3%. The figures alone cannot tell you why. Compare the search terms, positions and mobile results before recommending a title change.\n\n## Bring a sample\nChoose a public page and write down the question it answers. Draft a title that reflects its visible content. Explain what you would measure after changing it and how long you would wait for comparable data. Label practice figures as examples and keep previous employers' reports private."
         ]
     ];
+    $items = (require __DIR__.'/career-articles.php') + $items;
     foreach ($items as &$item) $item['published'] = 1;
     unset($item);
     if (setting('career_guides_ready') === '1') {
