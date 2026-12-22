@@ -99,8 +99,8 @@ include __DIR__.'/includes/header.php';
   <section class="lib-intro">
     <div class="lib-pill">ADMIN ONLY &nbsp; / &nbsp; <?= social_enabled()?'POSTING ENABLED':'POSTING OFF' ?></div>
     <h1>Banner library</h1>
-    <p><?= $counts['jobs'] ?> job alerts &middot; <?= $counts['students'] ?> anonymous welcomes &middot; 36 design combinations</p>
-    <p>New eligible records appear automatically. No private student drafts are shown.</p>
+    <p><?= $counts['jobs'] ?> job alerts &middot; <?= $counts['students'] ?> student welcomes &middot; 36 design combinations</p>
+    <p>New eligible records appear automatically. Student images may include first names. Get permission before sharing.</p>
     <a href="banners.php">Consent, pending approvals and post history &rarr;</a>
   </section>
   <nav class="lib-bar" aria-label="Banner collections">

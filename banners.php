@@ -97,7 +97,7 @@ include __DIR__.'/includes/header.php';
   <h1>Social media manager</h1>
   <section class="card">
     <h2>Your banner library</h2>
-    <p>Live job alerts, anonymous student welcomes, career posts and festival designs. Private drafts stay with their owners.</p>
+    <p>Live job alerts, student welcomes, career posts and festival designs. Private drafts stay with their owners.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px">
       <a class="btn" href="banner-library.php">All job banners</a>
       <a class="btn btn-outline" href="banner-library.php?group=students">Student banners</a>

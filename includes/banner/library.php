@@ -70,16 +70,20 @@ function library_items($only='')
             $add('job-'.$id,'jobs',$card['title'],$card['subtitle'],$id,$card);
         }
     }
-    // Deliberately never load names, profile fields, resume links or private draft selections.
+    // Only use a validated first name on the private card and image. Keep captions generic.
     if ($only==='' || strpos($only,'welcome-')===0) {
         $seq=0;
-        foreach(q("SELECT id FROM users WHERE role='member' AND account_type='seeker' AND is_banned=0 AND profile_status='approved' ORDER BY id") as $member) {
+        foreach(q("SELECT id, SUBSTRING_INDEX(TRIM(name),' ',1) AS first_name FROM users WHERE role='member' AND account_type='seeker' AND is_banned=0 AND profile_status='approved' ORDER BY id") as $member) {
             $seq++;
             $key='welcome-'.library_key('welcome/'.$member['id']);
             $greetings=['Welcome aboard!','Welcome, student!','Welcome to our community','Welcome, new talent!','Glad you joined us!','Welcome, learner!'];
             $card=library_promo('STUDENT WELCOME',$greetings[($seq-1)%6],'Talent Freelancer',['Discover opportunities','Build skills and find your next role'],'Explore opportunities','/');
             $card['kind']='student';
-            $add($key,'students','Student welcome '.$seq,'Anonymous design',1000000+(int)$member['id'],$card);
+            $first=$member['first_name']??'';
+            if (preg_match('/^[A-Za-z]{2,18}$/D',$first)) {
+                $card['title']='Welcome, '.$first.'!';
+            }
+            $add($key,'students',$card['title'],'Student welcome '.$seq,1000000+(int)$member['id'],$card);
         }
     }
     if ($only==='' || strpos($only,'company-')===0) {
