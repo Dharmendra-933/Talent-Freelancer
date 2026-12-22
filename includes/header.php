@@ -46,6 +46,7 @@ function nav_active($file, $current) { return $file === $current ? ' class="acti
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false">☰</button>
     <nav class="main-nav">
       <?php if (is_admin()): ?>
+        <a href="banners.php"<?= nav_active('banners.php', $current) ?>>Social</a>
         <a href="seo-admin.php"<?= nav_active('seo-admin.php', $current) ?>>SEO</a>
         <a href="admin.php"<?= nav_active('admin.php', $current) ?>><?= e(t('Admin Dashboard')) ?><?php if ($pendingTotal): ?> <span class="badge"><?= $pendingTotal ?></span><?php endif; ?></a>
         <a href="jobs.php"<?= nav_active('jobs.php', $current) ?>><?= e(t('Jobs')) ?></a>

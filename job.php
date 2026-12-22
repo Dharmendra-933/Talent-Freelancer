@@ -227,6 +227,9 @@ include __DIR__ . '/includes/header.php';
       <?php if ($isOwner || is_admin()): ?>
         <div class="card">
           <h3>Manage job</h3>
+          <?php if ($isOwner && $accepting && is_employer()): ?>
+            <a class="btn btn-block" href="banners.php?job=<?= (int)$id ?>">Private job alert banner</a>
+          <?php endif; ?>
           <a class="btn btn-block btn-outline" href="post-job.php?id=<?= $id ?>">Edit job</a>
           <form method="post" action="proposal-action.php" class="stack"><?= csrf_field() ?><input type="hidden" name="job_id" value="<?= $id ?>">
  <?php if ($job['status'] === 'open'): ?><button name="action" value="close" class="btn btn-block btn-ghost">Close applications</button><?php endif; ?>
