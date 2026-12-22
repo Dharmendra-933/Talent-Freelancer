@@ -23,27 +23,35 @@ if ($guide) {
     $pageTitle = 'Guide unavailable';
     $pageDesc = 'Explore the available guides below.';
 }
+$heading = $pageTitle;
+$bodyClass = 'career-page';
+$headExtra = ($headExtra ?? '').'<link rel="stylesheet" href="assets/css/guides.css?v=1">';
 include __DIR__.'/includes/header.php';
-$hero = ['eyebrow'=>'Career guides','title'=>$pageTitle,'sub'=>$pageDesc];
+$hero = ['eyebrow'=>'Career guides','title'=>$heading,'sub'=>$pageDesc];
 include __DIR__.'/includes/page-hero.php';
 ?>
-<div class="container section stack" style="max-width:820px">
+<div class="container section guide-layout <?= $guide ? 'guide-detail' : 'guide-grid' ?>">
 <?php if ($guide): ?>
-  <a href="guides.php">&larr; All career guides</a>
-  <article class="card stack" style="line-height:1.8;overflow-wrap:anywhere">
+  <nav class="guide-nav"><a href="guides.php">&larr; All career guides</a><span><?= max(1,ceil(str_word_count($guide['body'])/200)) ?> min read</span></nav>
+  <article class="card guide-copy">
     <?php foreach (preg_split('/\R/u', $guide['body']) as $line):
         if (trim($line)==='') continue;
         echo substr($line,0,3)==='## ' ? '<h2>'.e(substr($line,3)).'</h2>' : '<p>'.e($line).'</p>';
     endforeach; ?>
-    <a href="cv-templates.php">Build your resume</a>
+
   </article>
+  <aside class="guide-side">
   <?php related_openings("LOWER(j.title) LIKE LOWER(?)", ['%'.$guide['keyword'].'%']); ?>
-  <a class="btn btn-outline" href="jobs.php">Browse all jobs</a>
+  <a class="btn" href="jobs.php">Browse all jobs &rarr;</a>
+  <a class="btn btn-outline" href="cv-templates.php">Build your resume</a>
+  </aside>
 <?php else: ?>
   <?php foreach ($items as $key=>$item): ?>
-  <article class="card stack">
+  <article class="card guide-tile">
+    <span class="guide-time"><?= max(1,ceil(str_word_count($item['body'])/200)) ?> min read</span>
     <h2><a href="guides.php?article=<?= e($key) ?>"><?= e($item['title']) ?></a></h2>
     <p><?= e($item['summary']) ?></p>
+    <span aria-hidden="true">Read guide &rarr;</span>
   </article>
   <?php endforeach; ?>
 <?php endif; ?>

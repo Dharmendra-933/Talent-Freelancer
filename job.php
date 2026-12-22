@@ -314,7 +314,7 @@ include __DIR__ . '/includes/header.php';
   </div>
 </section>
 <?php if ($accepting): ?>
-<section class="container section stack">
+<section class="container section" style="display:grid;gap:18px">
   <?php related_openings('j.id <> ? AND j.category_id = ?', [$id, $job['category_id']]); ?>
   <a href="guides.php">Career guides and interview preparation</a>
 </section>
