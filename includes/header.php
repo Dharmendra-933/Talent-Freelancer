@@ -12,6 +12,7 @@ function nav_active($file, $current) { return $file === $current ? ' class="acti
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<?php if (!empty($noIndex)): ?><meta name="robots" content="noindex,follow"><?php endif; ?>
 <title><?= e($pageTitle) ?></title>
 <meta name="description" content="<?= e($pageDesc) ?>">
 <?php if (preg_match('#^/(job|talent|company)/#', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))): ?><base href="<?= e(rtrim(parse_url(SITE_URL, PHP_URL_PATH) ?? '', '/')) ?>/"><?php endif; ?>

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/job-seo.php';
 
 $qtext = input('q');
 $cat = (int)input('category');
@@ -11,8 +12,23 @@ $sort = input('sort', 'new');
 $page = max(1, (int)input('page', '1'));
 $perPage = 10;
 
-$where = ["j.status = 'open'", 'u.is_banned = 0'];
+$path = is_string($_GET['topic'] ?? '') ? ($_GET['topic'] ?? '') : 'invalid';
+$topic = null;
+$where = [active_job_sql()];
 $params = [];
+if ($path !== '') {
+    $topic = job_topics()[$path] ?? null;
+    if (!$topic) {
+        http_response_code(404);
+        $pageTitle = 'Job collection unavailable';
+        include __DIR__ . '/includes/header.php';
+        echo '<div class="container section">This collection is unavailable. <a href="jobs.php">Browse all jobs</a></div>';
+        include __DIR__ . '/includes/footer.php';
+        exit;
+    }
+    $where[] = $topic[1];
+    $params[] = $topic[2];
+}
 if ($qtext !== '') {
     $where[] = '(j.title LIKE ? OR j.description LIKE ? OR j.skills LIKE ?)';
     $like = '%' . $qtext . '%';
@@ -23,27 +39,35 @@ foreach (['job_kind' => $kind, 'budget_type' => $btype, 'experience' => $exp, 'l
     if ($val !== '' && isset(labels()[$col][$val])) { $where[] = "j.$col = ?"; $params[] = $val; }
 }
 $orderBy = [
-    'new' => 'j.created_at DESC',
+    'new' => 'j.created_at DESC, j.id DESC',
     'budget' => 'COALESCE(j.budget_max, j.budget_min, 0) DESC',
-    'fewest' => 'proposals ASC, j.created_at DESC',
-][$sort] ?? 'j.created_at DESC';
+    'fewest' => 'proposals ASC, j.created_at DESC, j.id DESC',
+][$sort] ?? 'j.created_at DESC, j.id DESC';
 
 $whereSql = implode(' AND ', $where);
 $total = (int)q("SELECT COUNT(*) FROM jobs j JOIN users u ON u.id = j.client_id WHERE $whereSql", $params)->fetchColumn();
-$offset = ($page - 1) * $perPage;
+$offset = $page > ceil($total / $perPage) ? $total : ($page - 1) * $perPage;
 $jobs = q("SELECT j.*, c.name cat_name, u.name client_name, co.name company_name, co.logo company_logo,
              (SELECT COUNT(*) FROM proposals p WHERE p.job_id = j.id) proposals
            FROM jobs j JOIN users u ON u.id = j.client_id LEFT JOIN companies co ON co.id = j.company_id LEFT JOIN categories c ON c.id = j.category_id
            WHERE $whereSql ORDER BY $orderBy LIMIT $perPage OFFSET $offset", $params)->fetchAll();
 
-$pageTitle = $qtext !== '' ? 'Jobs for "' . $qtext . '"' : 'Find work – freelance projects & jobs';
+$heading = $topic[0] ?? 'Jobs & Freelance Projects';
+$filtered = $qtext !== '' || $cat || $kind !== '' || $btype !== '' || $exp !== '' || $loc !== '' || $sort !== 'new';
+$noIndex = (bool)$filtered || !$total;
+if ($page > 1 && !$jobs) http_response_code(404);
+$pageTitle = ($qtext !== '' ? 'Jobs for "' . $qtext . '"' : $heading) . ($page > 1 ? ' - Page '.$page : '');
+$pageDesc = $heading . ' - Browse ' . number_format($total) . ' openings. Compare employers, skills and work arrangements, then apply free.';
+if (!$filtered) $canonical = ($topic ? 'jobs.php?topic='.$path : 'jobs.php') . ($page > 1 ? ($topic ? '&' : '?').'page='.$page : '');
+if ($topic && !$filtered) $headExtra = job_breadcrumbs($heading, $canonical);
 include __DIR__ . '/includes/header.php';
 ?>
-<?php $hero = ['eyebrow' => 'Find work', 'title' => 'Find your next opportunity', 'sub' => 'Jobs and freelance projects from approved companies. Apply free – no credits, no fees.']; include __DIR__ . '/includes/page-hero.php'; ?>
+<?php $hero = ['eyebrow' => 'Find work', 'title' => $heading, 'sub' => 'Jobs and freelance projects from approved companies. Apply free – no credits, no fees.']; include __DIR__ . '/includes/page-hero.php'; ?>
 <section class="section">
   <div class="container browse-layout">
     <aside>
       <form method="get" class="card filters">
+        <?php if ($topic): ?><input type="hidden" name="topic" value="<?= e($path) ?>"><?php endif; ?>
         <label><?= e(t('Keyword')) ?><input type="search" name="q" value="<?= e($qtext) ?>" placeholder="Title, skill…"></label>
         <label><?= e(t('Category')) ?>
           <select name="category"><option value=""><?= e(t('All categories')) ?></option>
@@ -62,13 +86,13 @@ include __DIR__ . '/includes/header.php';
         <button class="btn btn-block" type="submit"><?= e(t('Apply filters')) ?></button>
         <a href="jobs.php" class="small center block"><?= e(t('Clear all')) ?></a>
       </form>
-      <form method="post" action="<?= current_user() ? 'alerts.php' : 'login.php?next=' . urlencode($_SERVER['REQUEST_URI']) ?>" class="card alert-box">
+      <?php if (!$topic): ?><form method="post" action="<?= current_user() ? 'alerts.php' : 'login.php?next=' . urlencode($_SERVER['REQUEST_URI']) ?>" class="card alert-box">
         <?= csrf_field() ?><input type="hidden" name="action" value="create">
         <?php foreach (['q' => $qtext, 'category' => $cat ?: '', 'job_kind' => $kind, 'location_type' => $loc] as $k => $v): ?><input type="hidden" name="<?= $k ?>" value="<?= e($v) ?>"><?php endforeach; ?>
         <strong><?= e(t('🔔 Get new jobs by email')) ?></strong>
         <p class="small muted">Create an alert for this search and we'll email you new matches daily.</p>
         <button class="btn btn-block btn-outline" type="submit"><?= e(t('Create job alert')) ?></button>
-      </form>
+      </form><?php endif; ?>
     </aside>
     <div>
       <div class="section-head">
@@ -86,4 +110,4 @@ include __DIR__ . '/includes/header.php';
     </div>
   </div>
 </section>
-<?php include __DIR__ . '/includes/footer.php'; ?>
+<?php job_topic_links(); include __DIR__ . '/includes/footer.php'; ?>

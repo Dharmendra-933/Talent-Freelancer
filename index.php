@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/job-seo.php';
 
 $latest = q("SELECT j.*, c.name cat_name, u.name client_name, co.name company_name, co.logo company_logo,
                 (SELECT COUNT(*) FROM proposals p WHERE p.job_id = j.id) proposals
@@ -7,11 +8,11 @@ $latest = q("SELECT j.*, c.name cat_name, u.name client_name, co.name company_na
              JOIN users u ON u.id = j.client_id
              LEFT JOIN companies co ON co.id = j.company_id
              LEFT JOIN categories c ON c.id = j.category_id
-             WHERE j.status = 'open' AND u.is_banned = 0
+             WHERE " . active_job_sql() . "
              ORDER BY j.created_at DESC LIMIT 6")->fetchAll();
 
 $catCounts = [];
-foreach (q("SELECT category_id, COUNT(*) n FROM jobs WHERE status='open' GROUP BY category_id")->fetchAll() as $r) {
+foreach (q("SELECT j.category_id, COUNT(*) n FROM jobs j JOIN users u ON u.id=j.client_id WHERE " . active_job_sql() . " GROUP BY j.category_id")->fetchAll() as $r) {
     $catCounts[$r['category_id']] = $r['n'];
 }
 
@@ -28,6 +29,9 @@ $talent = q("SELECT u.*, (SELECT ROUND(AVG(rating),1) FROM reviews r WHERE r.rev
 $skillsMarquee = ['Web Development', 'UI/UX Design', 'Accounting', 'Content Writing', 'Digital Marketing', 'Data Entry', 'Python', 'Video Editing',
                   'Sales', 'Customer Support', 'Mobile Apps', 'SEO', 'Graphic Design', 'Tally & GST', 'Teaching', 'AI & Data', 'HR & Recruiting', 'WordPress'];
 
+$canonical = '/';
+$pageTitle = 'Find Jobs, Remote Work & Freelance Projects';
+$pageDesc = 'Browse job openings by city, category and work type. Explore employer profiles, compare requirements and apply free on Talent Freelancer.';
 $bodyClass = 'home';
 $headExtra = '<script type="application/ld+json">' . json_encode([
     ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => SITE_NAME, 'url' => SITE_URL, 'logo' => SITE_URL . '/assets/img/logo.png', 'email' => SITE_EMAIL],
@@ -266,4 +270,4 @@ include __DIR__ . '/includes/header.php';
     </div>
   </div>
 </section>
-<?php include __DIR__ . '/includes/footer.php'; ?>
+<?php job_topic_links(); include __DIR__ . '/includes/footer.php'; ?>

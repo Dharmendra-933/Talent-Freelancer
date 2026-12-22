@@ -120,7 +120,7 @@ include __DIR__ . '/includes/header.php';
       <div class="grid-3">
         <label>Experience level<select name="experience"><?= select_options('experience', $job['experience']) ?></select></label>
         <label>Work location<select name="location_type"><?= select_options('location_type', $job['location_type']) ?></select></label>
-        <label>City / country<input type="text" name="location" value="<?= e($job['location']) ?>" maxlength="100"></label>
+        <label>City / country<input type="text" name="location" placeholder="City, state, country or remote hiring country" value="<?= e($job['location']) ?>" maxlength="100"></label>
       </div>
       <label>Application deadline (optional)<input type="date" name="deadline" value="<?= e($job['deadline']) ?>"></label>
       <button class="btn btn-lg" type="submit"><?= $editId ? 'Save changes' : 'Submit for approval' ?></button>

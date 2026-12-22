@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/job-seo.php';
 $id = (int)($_GET['id'] ?? $_POST['job_id'] ?? 0);
 $job = q('SELECT j.*, c.name cat_name, u.name client_name, u.avatar client_avatar, u.created_at client_since, u.location client_location, u.is_banned client_banned,
                  co.id co_id, co.email company_email, co.phone company_phone, co.show_email, co.show_phone, co.name company_name, co.logo company_logo, co.industry company_industry, co.location company_location, co.created_at company_since, co.website company_website
@@ -17,6 +18,9 @@ if (!$job || ($job['client_banned'] && !is_admin()) || ($notPublic && !$isOwnerE
     exit;
 }
 
+$accepting = $job['status'] === 'open' && !$job['client_banned']
+    && (!$job['deadline'] || $job['deadline'] >= gmdate('Y-m-d'));
+$noIndex = !$accepting;
 $me = current_user();
 $isOwner = $me && (int)$me['id'] === (int)$job['client_id'];
 $errors = [];
@@ -31,11 +35,11 @@ if (is_post() && input('action') === 'apply') {
     $bid = input('bid_amount') === '' ? null : max(0, (float)input('bid_amount'));
     $days = input('delivery_days') === '' ? null : max(1, min(3650, (int)input('delivery_days')));
     if (!is_seeker()) $errors[] = 'Only job seeker accounts can apply for jobs.';
-    if ($job['status'] !== 'open') $errors[] = 'This job is no longer accepting applications.';
+    if (!$accepting) $errors[] = 'This job is no longer accepting applications.';
     if (mb_strlen($cover) < 30) $errors[] = 'Please write a cover letter of at least 30 characters.';
     if (!$errors && q('SELECT id FROM proposals WHERE job_id = ? AND freelancer_id = ?', [$id, uid()])->fetch()) $errors[] = 'You have already applied to this job.';
     // When the apply form is not shown (wrong account type, already applied, job closed) show the reason as a message
-    if ($errors && (!is_seeker() || $job['status'] !== 'open' || q('SELECT 1 FROM proposals WHERE job_id = ? AND freelancer_id = ?', [$id, uid()])->fetch())) {
+    if ($errors && (!is_seeker() || !$accepting || q('SELECT 1 FROM proposals WHERE job_id = ? AND freelancer_id = ?', [$id, uid()])->fetch())) {
         foreach ($errors as $er) flash('error', $er);
         redirect('job.php?id=' . $id);
     }
@@ -87,45 +91,52 @@ if ($me && $job['status'] === 'completed') {
     }
 }
 
-$pageTitle = $job['title'] . ($job['company_name'] ? ' – ' . $job['company_name'] : '');
-$pageDesc = mb_strimwidth($job['description'], 0, 155, '…');
+$loc = trim((string)$job['location']);
+$city = trim(explode(',', $loc)[0]);
+$place = $job['location_type'] === 'remote' ? 'Remote' : $city;
+$pageTitle = $job['title'] . ($place ? ' - '.$place : '') . ($job['company_name'] ? ' | '.$job['company_name'] : '');
+$pageDesc = mb_strimwidth(preg_replace('/\s+/u', ' ', $job['description']), 0, 155, '...');
 $canonical = url_job($job);
+$headExtra = job_breadcrumbs($job['title'], $canonical);
 
-// Google for Jobs structured data (only for live jobs)
-if ($job['status'] === 'open') {
-    $loc = $job['location'] ?: ($job['company_location'] ?: '');
+if ($accepting) {
     $parts = array_values(array_filter(array_map('trim', explode(',', $loc))));
-    $country = count($parts) > 1 ? end($parts) : '';
+    $country = count($parts) > 2 ? end($parts) : '';
+    $lastPart = end($parts) ?: '';
+    if (in_array(strtolower($lastPart), ['india','in','usa','us','uk','canada','australia','germany','singapore','uae'])) $country = $lastPart;
     $ld = [
         '@context' => 'https://schema.org', '@type' => 'JobPosting',
         'title' => $job['title'],
         'description' => nl2br(e($job['description'])) . ($job['skills'] ? '<p>Skills: ' . e($job['skills']) . '</p>' : ''),
         'identifier' => ['@type' => 'PropertyValue', 'name' => SITE_NAME, 'value' => (string)$job['id']],
         'datePosted' => date('Y-m-d', strtotime($job['created_at'])),
-        'validThrough' => date('Y-m-d\T23:59', strtotime($job['deadline'] ?: $job['created_at'] . ' +60 days')),
         'employmentType' => ['freelance' => 'CONTRACTOR', 'fulltime' => 'FULL_TIME', 'parttime' => 'PART_TIME', 'contract' => 'CONTRACTOR'][$job['job_kind']] ?? 'OTHER',
         'hiringOrganization' => array_filter(['@type' => 'Organization', 'name' => $job['company_name'] ?: $job['client_name'],
             'sameAs' => $job['company_website'] ?: null, 'logo' => $job['company_logo'] ? SITE_URL . '/uploads/logos/' . $job['company_logo'] : null]),
-        'directApply' => true,
         'url' => SITE_URL . '/' . url_job($job),
     ];
+    if ($job['deadline']) $ld['validThrough'] = $job['deadline'].'T23:59:59Z';
     if ($job['location_type'] === 'remote') {
         $ld['jobLocationType'] = 'TELECOMMUTE';
-        $ld['applicantLocationRequirements'] = ['@type' => 'Country', 'name' => $country ?: 'India'];
+        $ld['applicantLocationRequirements'] = ['@type' => 'Country', 'name' => $country];
     } else {
         $ld['jobLocation'] = ['@type' => 'Place', 'address' => array_filter(['@type' => 'PostalAddress', 'addressLocality' => $parts[0] ?? null,
-            'addressRegion' => count($parts) > 2 ? $parts[1] : null, 'addressCountry' => $country ?: 'IN'])];
+            'addressRegion' => count($parts) > 2 || !$country ? $parts[1] : null, 'addressCountry' => $country])];
     }
     $unit = $job['budget_type'] === 'hourly' ? 'HOUR' : (in_array($job['job_kind'], ['fulltime', 'parttime'], true) ? 'MONTH' : null);
-    if ($unit && ($job['budget_min'] || $job['budget_max'])) {
+    $salary = salary_from_description($job['description']);
+    if (!$job['budget_min'] && !$job['budget_max'] && $salary) {
+        $ld['baseSalary'] = $salary;
+    } elseif ($unit && ($job['budget_min'] || $job['budget_max'])) {
         $ld['baseSalary'] = ['@type' => 'MonetaryAmount', 'currency' => 'USD', 'value' => array_filter(['@type' => 'QuantitativeValue',
             'minValue' => $job['budget_min'] ? (float)$job['budget_min'] : null, 'maxValue' => $job['budget_max'] ? (float)$job['budget_max'] : null, 'unitText' => $unit])];
     }
-    $headExtra = '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '</script>';
+    if ($country && ($job['location_type'] === 'remote' || count($parts) > 1)) $headExtra .= '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '</script>';
 }
 include __DIR__ . '/includes/header.php';
 ?>
 <section class="section">
+  <nav class="container" aria-label="Breadcrumb"><a href="./">Home</a> / <a href="jobs.php">Jobs</a> / <?= e($job['title']) ?></nav>
   <div class="container job-layout">
     <div>
       <?php if ($notPublic): ?>
@@ -240,7 +251,7 @@ include __DIR__ . '/includes/header.php';
               <input type="hidden" name="proposal_id" value="<?= (int)$myProposal['id'] ?>"><button name="action" value="withdraw" class="btn btn-block btn-ghost">Withdraw</button></form>
           <?php endif; ?>
         </div>
-      <?php elseif ($job['status'] === 'open'): ?>
+      <?php elseif ($accepting): ?>
         <div class="card" id="apply">
           <h3><?= e(t('Apply for this job')) ?></h3>
           <?php if (!$me): ?>
