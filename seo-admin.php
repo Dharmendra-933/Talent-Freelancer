@@ -53,11 +53,33 @@ $issues = q("SELECT j.id,j.title,j.location,j.skills,j.description $from AND
  (COALESCE(TRIM(j.location),'')='' OR COALESCE(TRIM(j.skills),'')='' OR CHAR_LENGTH(j.description)<200)
  ORDER BY j.id DESC LIMIT 50")->fetchAll();
 $pageTitle = 'SEO and career guides';
+$customPages = [];
+foreach ($pages as $path=>$label) {
+    if (setting(seo_setting_key($path,'title'),'') !== '' || setting(seo_setting_key($path,'desc'),'') !== '') {
+        $customPages[] = $label;
+    }
+}
+$published = array_filter($articles, fn($item)=>$item['published']);
+$editing = isset($_GET['edit']) || is_post() && input('action')==='guide';
 $noIndex = true;
 include __DIR__.'/includes/header.php';
 ?>
-<div class="container section stack" style="max-width:960px">
-  <h1>SEO and career guides</h1>
+<style>
+.seo-overview{width:min(94%,960px);margin:0 auto;display:grid;gap:20px;padding:40px 0}
+.seo-overview .card,.seo-overview form{min-width:0;overflow-wrap:anywhere}
+.seo-overview summary{cursor:pointer;font-weight:700}
+.seo-overview details[open]>summary{margin-bottom:16px}
+.seo-overview .card>a{display:block;margin:10px 0}
+.seo-overview .form input[type=text]{width:100%}
+.seo-overview .seo-status{background:#e7faf2;color:#116449;padding:6px 12px;border-radius:20px;display:inline-block;font-weight:700;font-size:14px}
+</style>
+<div class="seo-overview">
+  <section class="card">
+    <span class="seo-status">Automatic SEO is on</span>
+    <h1>SEO and career guides</h1>
+    <p>Job titles, search descriptions, related jobs and the sitemap update with your listings. No setup or daily form filling required.</p>
+    <?php if ($customPages): ?><p>Saved custom settings apply to <?= e(implode(', ', $customPages)) ?>.</p><?php endif; ?>
+  </section>
   <section class="card stack">
     <h2>Active listings</h2>
     <p><?= number_format($stats['openings']) ?> jobs &middot; <?= number_format((int)$stats['hits']) ?> recorded views &middot; <?= number_format($applications) ?> applications &middot; <?= count($pages)-2 ?> collections</p>
@@ -71,8 +93,15 @@ include __DIR__.'/includes/header.php';
       <?php endforeach; ?>
     </details>
   </section>
-  <section class="card stack" id="metadata">
-    <h2>Search titles and descriptions</h2>
+  <section class="card">
+    <h2>Published guides (<?= count($published) ?>)</h2>
+    <p class="muted">Matching job links refresh automatically as openings change.</p>
+    <?php foreach ($published as $slug=>$row): ?>
+      <a href="guides.php?article=<?= e($slug) ?>"><?= e($row['title']) ?></a>
+    <?php endforeach; ?>
+  </section>
+  <details class="card" id="metadata" <?= isset($_GET['target']) || input('action')==='metadata' ? 'open' : '' ?>>
+    <summary>Optional settings for search titles and descriptions</summary>
     <form method="get" action="seo-admin.php#metadata" class="form">
       <label>Page<select name="target"><?php foreach ($pages as $key=>$label): ?><option value="<?= e($key) ?>" <?= $selected===$key?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
       <button class="btn btn-outline">Load page settings</button>
@@ -80,27 +109,27 @@ include __DIR__.'/includes/header.php';
     <form method="post" class="form">
       <?= csrf_field() ?><input type="hidden" name="action" value="metadata"><input type="hidden" name="target" value="<?= e($selected) ?>">
       <strong><?= e($pages[$selected]) ?></strong>
-      <label>Title without site name<input maxlength="100" name="title" value="<?= e(setting(seo_setting_key($selected,'title'),'')) ?>"></label>
+      <label>Title without site name<input type="text" maxlength="100" name="title" value="<?= e(setting(seo_setting_key($selected,'title'),'')) ?>"></label>
       <label>Description<textarea maxlength="220" name="desc"><?= e(setting(seo_setting_key($selected,'desc'),'')) ?></textarea></label>
       <p class="muted small">Leave a field blank to use the automatic version.</p>
       <button class="btn">Save page settings</button>
     </form>
-  </section>
-  <section class="card stack">
-    <h2>Career guides</h2>
-    <a href="seo-admin.php#editor">+ New guide</a>
+  </details>
+  <details class="card" <?= $editing ? 'open' : '' ?>>
+    <summary>Optional guide editor</summary>
+    <a href="seo-admin.php?edit=#editor">+ New guide</a>
     <?php foreach ($articles as $key=>$row): ?>
       <a href="seo-admin.php?edit=<?= e($key) ?>#editor"><?= e($row['title']) ?> (<?= $row['published']?'Published':'Draft' ?>)</a>
     <?php endforeach; ?>
     <form id="editor" method="post" class="form">
       <?= csrf_field() ?><input type="hidden" name="action" value="guide"><input type="hidden" name="edit" value="<?= e($edit) ?>">
-      <label>Guide title<input name="title" maxlength="150" required value="<?= e(input('action')==='guide'?input('title'):($article['title']??'')) ?>"></label>
+      <label>Guide title<input type="text" name="title" maxlength="150" required value="<?= e(input('action')==='guide'?input('title'):($article['title']??'')) ?>"></label>
       <label>Summary<textarea name="summary" required maxlength="240"><?= e(input('summary',$article['summary']??'')) ?></textarea></label>
-      <label>Related job title keyword<input required name="keyword" maxlength="60" value="<?= e(input('keyword',$article['keyword']??'')) ?>"></label>
+      <label>Related job title keyword<input type="text" required name="keyword" maxlength="60" value="<?= e(input('keyword',$article['keyword']??'')) ?>"></label>
       <label>Article (start headings with ## followed by a space)<textarea required name="body" rows="14" maxlength="12000"><?= e(input('body',$article['body']??'')) ?></textarea></label>
       <label><input type="checkbox" name="published" value="1" <?= !empty($article['published'])?'checked':'' ?>> Publish on site and in sitemap</label>
       <button class="btn">Save guide</button>
     </form>
-  </section>
+  </details>
 </div>
 <?php include __DIR__.'/includes/footer.php'; ?>
