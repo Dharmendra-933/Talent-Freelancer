@@ -47,6 +47,13 @@ if (is_post()) {
             redirect('index.php');
         }
     } else {
+        // Native quick edit only submits basic details. Preserve advanced profile fields.
+        $quick = $action === 'mobile_profile';
+        if ($quick) {
+            foreach (['phone','languages','availability','hourly_rate','website','linkedin','email_notifications'] as $field) {
+                $_POST[$field] = (string)($me[$field] ?? '');
+            }
+        }
         $d = [
             'name'         => input('name'),
             'phone'        => mb_substr(input('phone'), 0, 30),
@@ -96,7 +103,7 @@ if (is_post()) {
             $resume = null;
         }
 
-        if (!$errors && $seeker) {
+        if (!$errors && $seeker && !$quick) {
             $errors = save_entries($me['id']);
         }
         if (!$errors) {
