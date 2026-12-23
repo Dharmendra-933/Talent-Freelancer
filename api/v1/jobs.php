@@ -35,11 +35,17 @@ try {
     if ($more) array_pop($rows);
     $jobs = [];
     foreach ($rows as $r) {
-        $pay=salary_from_description($r['description'])['value']??null;
+        // Keep stipends and starting ranges labelled separately on the app cards.
+        $label='Salary';
+        $text=preg_replace_callback('/^\h*(?:\x{2022}\h*)?(Starting salary|Paid internship stipend):/imu',function($m) use (&$label) {
+            $label=stripos($m[1],'stipend')!==false?'Stipend':'Starting';
+            return 'Salary:';
+        },$r['description']);
+        $pay=salary_from_description($text)['value']??null;
         $jobs[] = ['id'=>(int)$r['id'],'title'=>$r['title'],'company'=>$r['company']??'',
             'location'=>$r['mode']==='remote'?'Remote':($r['location']??''),
             'mode'=>$r['mode'],'kind'=>$r['job_kind'],'level'=>$r['experience'],'skills'=>$r['skills']??'',
-            'category'=>$r['category']??'','posted'=>str_replace(' ','T',$r['created_at']).'Z','pay'=>$pay,
+            'category'=>$r['category']??'','posted'=>str_replace(' ','T',$r['created_at']).'Z','pay'=>$pay,'payLabel'=>$pay?$label:null,
             'budget'=>budget_label($r)];
     }
     echo json_encode(['jobs'=>$jobs,'next'=>$more?(int)end($rows)['id']:null], JSON_THROW_ON_ERROR);
