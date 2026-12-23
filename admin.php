@@ -61,6 +61,9 @@ $tab = input('tab', 'overview');
 if ($tab==='facebook') {
     require_once __DIR__.'/includes/banner/social.php';
     $fbRow=tf_fb_admin();
+} elseif (in_array($tab,['instagram','linkedin'],true)) {
+    require_once __DIR__.'/includes/banner/networks.php';
+    $networkRow=tf_network_admin($tab);
 }
 $search = input('q');
 $like = '%' . $search . '%';
@@ -88,6 +91,8 @@ $pendingAll = $n['p_companies'] + $n['p_jobs'] + $n['p_profiles'];
 $menu = [
     'overview'     => ['📊', 'Overview', 0],
     'facebook'     => ['f', 'Facebook', 0],
+    'instagram'    => ['IG', 'Instagram', 0],
+    'linkedin'     => ['in', 'LinkedIn', 0],
     'approvals'    => ['✅', 'Approvals', $pendingAll],
     'companies'    => ['🏢', 'Companies', $n['p_companies']],
     'seekers'      => ['🎓', 'Job seekers', $n['p_profiles']],
@@ -161,6 +166,8 @@ include __DIR__ . '/includes/header.php';
   <div class="admin-main">
   <?php if ($tab === 'facebook'): ?>
     <?php require __DIR__.'/includes/banner/facebook-panel.php'; ?>
+  <?php elseif (in_array($tab,['instagram','linkedin'],true)): ?>
+    <?php require __DIR__.'/includes/banner/network-panel.php'; ?>
   <?php elseif ($tab === 'overview'):
     $recent = q('SELECT a.*, u.name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 12')->fetchAll();
     $days = [];

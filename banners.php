@@ -113,6 +113,8 @@ include __DIR__.'/includes/header.php';
   <div class="card">
     <h2>Facebook posting is <?= social_enabled()?'on':'off' ?></h2>
     <a class="btn btn-outline" href="admin.php?tab=facebook">Manage Facebook connection</a>
+    <a class="btn btn-outline" href="admin.php?tab=instagram">Instagram</a>
+    <a class="btn btn-outline" href="admin.php?tab=linkedin">LinkedIn</a>
     <p>Maximum 3 posts per day, at least 3 hours apart. Requires the scheduled worker.</p>
     <?php if (!banner_ready()): ?><p>GD with FreeType is required for previews.</p><?php endif; ?>
     <?php if (social_page()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="switch">
