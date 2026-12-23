@@ -74,7 +74,6 @@ if (is_post()) {
 
         $avatar = $me['avatar'];
         if ($new = save_image_upload('avatar', 'avatars', $me['id'], $errors)) {
-            if ($avatar) @unlink(__DIR__ . '/uploads/avatars/' . basename($avatar));
             $avatar = $new;
         }
 
@@ -106,6 +105,9 @@ if (is_post()) {
         if (!$errors && $seeker && !$quick) {
             $errors = save_entries($me['id']);
         }
+        if ($errors && $new) {
+            @unlink(__DIR__ . '/uploads/avatars/' . basename($new));
+        }
         if (!$errors) {
             // Seeker profiles go to admin review whenever they change (if approval is switched on)
             $status = $me['profile_status'];
@@ -119,6 +121,9 @@ if (is_post()) {
                 $d['availability'], $d['hourly_rate'], $d['location'], $d['website'] ?: null, $d['linkedin'] ?: null, $avatar, $resume,
                 $seeker ? $status : $me['profile_status'], $me['id'],
             ]);
+            if ($new && $me['avatar']) {
+                @unlink(__DIR__ . '/uploads/avatars/' . basename($me['avatar']));
+            }
             if ($seeker) {
                 $expList = array_map(function ($x) { return $x['title'] . ' – ' . $x['company'] . ' (' . exp_dates($x) . ')'; }, get_experiences($me['id']));
                 $eduList = array_map(function ($x) { return implode(', ', array_filter([$x['degree'], $x['field'], $x['institution'], edu_years($x)])); }, get_educations($me['id']));

@@ -19,6 +19,20 @@ try {
     $id=uid();
     $write=$op==='send';
     if ($_SERVER['REQUEST_METHOD']!==($write?'POST':'GET')) mobile_fail('Method not allowed',405);
+    if ($op==='avatar') {
+        if (!$me) mobile_fail('Please sign in.',401);
+        $name=(string)($me['avatar']??'');
+        $file=__DIR__.'/../../uploads/avatars/'.$name;
+        if ($name==='' || basename($name)!==$name || !is_file($file) || is_link($file)) {
+            mobile_fail('No profile photo.',404);
+        }
+        $type=@getimagesize($file)['mime']??'';
+        if (!in_array($type,['image/jpeg','image/png','image/webp','image/gif'],true)) mobile_fail('Unsupported photo.',415);
+        session_write_close();
+        header('Content-Type: '.$type);
+        readfile($file);
+        exit;
+    }
     if ($op==='session') {
         if (setting('mobile_messages_v1')!=='1') {
             q("CREATE TABLE IF NOT EXISTS mobile_messages (
@@ -36,6 +50,7 @@ try {
         if ($me) {
             $user=array_intersect_key($me,array_flip(['name','account_type','role','headline','bio','location','skills','profile_status']));
             $user['resume']=!empty($me['resume']);
+            $user['avatar']=empty($me['avatar'])?null:hash('sha256',$me['avatar']);
             $user['verify']=needs_verification();
             $user['unread']=(int)notif_count();
             $user['views']=(int)($me['profile_views']??0);
