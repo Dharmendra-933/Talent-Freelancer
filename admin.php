@@ -106,6 +106,25 @@ function act_btn($type, $id, $action, $label, $class = 'btn-outline', $confirm =
         . '<button name="action" value="' . e($action) . '" class="btn btn-sm ' . e($class) . '"' . ($confirm ? ' onclick="return confirm(\'' . e($confirm) . '\')"' : '') . '>' . $label . '</button></form>';
 }
 
+// Bulk bar for an approval list: "Select all" + count + approve / reject selected.
+// Items join the form through bulk_check(), which uses the form="" attribute.
+function bulk_bar($formId, $type, $noun)
+{
+    $back = 'admin.php?' . http_build_query($_GET);
+    $scope = $formId === 'company-page' ? ' on this page' : '';
+    return '<form method="post" action="admin-action.php" id="' . e($formId) . '" class="bulk-bar" data-noun="' . e($noun) . '">' . csrf_field()
+        . '<input type="hidden" name="type" value="' . e($type) . '"><input type="hidden" name="back" value="' . e($back) . '">'
+        . '<label><input type="checkbox" class="queue-check" data-bulk-all> Select all pending' . $scope . '</label>'
+        . '<span aria-live="polite" data-bulk-count>0 selected</span>'
+        . '<button name="action" value="approve" class="btn btn-sm" disabled>Approve selected</button>'
+        . '<button name="action" value="reject" class="btn btn-sm btn-outline" disabled>Reject selected</button></form>';
+}
+
+function bulk_check($formId, $id, $label)
+{
+    return '<input type="checkbox" name="ids[]" value="' . (int)$id . '" form="' . e($formId) . '" class="queue-check" aria-label="Select ' . e($label) . '">';
+}
+
 function reject_form($type, $id)
 {
     $b = 'admin.php?' . http_build_query($_GET);
@@ -190,10 +209,13 @@ include __DIR__ . '/includes/header.php';
     <p class="muted">Nothing appears on the public website until you approve it. Users are notified automatically.</p>
 
     <div class="card">
-      <div class="card-head"><h2>🏢 Companies (<?= count($pc) ?>)</h2></div>
+      <div class="card-head"><h2>🏢 Companies (<?= count($pc) ?>)</h2>
+        <?php if ($pc): ?><?= bulk_bar('bulk-companies', 'company', 'companies') ?><?php endif; ?>
+      </div>
       <?php if (!$pc): ?><p class="muted">No companies waiting. 🎉</p><?php endif; ?>
       <?php foreach ($pc as $c): ?>
         <div class="queue-item">
+          <?= bulk_check('bulk-companies', $c['id'], $c['name']) ?>
           <?= company_logo_html($c, 48) ?>
           <div class="grow">
             <strong><?= e($c['name']) ?></strong> <span class="muted small">· <?= e($c['industry'] ?: '—') ?> · <?= e($c['location'] ?: '—') ?></span>
@@ -211,15 +233,12 @@ include __DIR__ . '/includes/header.php';
 
     <div class="card">
       <div class="card-head"><h2>📝 Jobs &amp; projects (<?= count($pj) ?>)</h2>
-        <?php if (count($pj) > 1): ?>
-          <form method="post" action="admin-action.php" id="bulk-jobs"><?= csrf_field() ?><input type="hidden" name="type" value="job"><input type="hidden" name="back" value="admin.php?tab=approvals">
-            <button name="action" value="approve" class="btn btn-sm" onclick="return confirm('Approve all selected jobs?')">✔ Approve selected</button></form>
-        <?php endif; ?>
+        <?php if ($pj): ?><?= bulk_bar('bulk-jobs', 'job', 'jobs') ?><?php endif; ?>
       </div>
       <?php if (!$pj): ?><p class="muted">No jobs waiting. 🎉</p><?php endif; ?>
       <?php foreach ($pj as $j): ?>
         <div class="queue-item">
-          <?php if (count($pj) > 1): ?><input type="checkbox" name="ids[]" value="<?= (int)$j['id'] ?>" form="bulk-jobs" class="queue-check"><?php endif; ?>
+          <?= bulk_check('bulk-jobs', $j['id'], $j['title']) ?>
           <div class="grow">
             <a href="job.php?id=<?= (int)$j['id'] ?>"><strong><?= e($j['title']) ?></strong></a>
             <div class="small muted"><?= e($j['company_name'] ?: '—') ?> · <?= e(label('job_kind', $j['job_kind'])) ?> · <?= e(budget_label($j)) ?> · <?= e($j['cat_name'] ?: 'Other') ?> · submitted <?= e(time_ago($j['created_at'])) ?></div>
@@ -235,10 +254,13 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>🎓 Candidate profiles (<?= count($pp) ?>)</h2></div>
+      <div class="card-head"><h2>🎓 Candidate profiles (<?= count($pp) ?>)</h2>
+        <?php if ($pp): ?><?= bulk_bar('bulk-profiles', 'profile', 'profiles') ?><?php endif; ?>
+      </div>
       <?php if (!$pp): ?><p class="muted">No profiles waiting. 🎉</p><?php endif; ?>
       <?php foreach ($pp as $u): ?>
         <div class="queue-item">
+          <?= bulk_check('bulk-profiles', $u['id'], $u['name']) ?>
           <?= avatar_html($u, 48) ?>
           <div class="grow">
             <a href="profile.php?id=<?= (int)$u['id'] ?>"><strong><?= e($u['name']) ?></strong></a> <span class="muted small">· <?= e($u['headline'] ?: 'No headline') ?></span>
@@ -257,16 +279,23 @@ include __DIR__ . '/includes/header.php';
   <?php elseif ($tab === 'companies'):
     $w = ['(c.name LIKE ? OR c.email LIKE ? OR u.email LIKE ?)']; $p = [$like, $like, $like];
     if (isset(labels()['company'][$filter])) { $w[] = 'c.status = ?'; $p[] = $filter; }
+    $total = (int)q('SELECT COUNT(*) FROM companies c JOIN users u ON u.id=c.user_id WHERE ' . implode(' AND ', $w), $p)->fetchColumn();
+    $page = min($page, max(1, (int)ceil($total / $per)));
+    $off = ($page - 1) * $per;
     $rows = q('SELECT c.*, u.name owner, u.email owner_email, u.is_banned, (SELECT COUNT(*) FROM jobs j WHERE j.company_id = c.id) jobs
                FROM companies c JOIN users u ON u.id = c.user_id WHERE ' . implode(' AND ', $w) . " ORDER BY FIELD(c.status,'pending','rejected','approved'), c.id DESC LIMIT $per OFFSET $off", $p)->fetchAll();
   ?>
     <h1>Companies</h1>
     <?= status_filter(labels()['company'], $filter, 'companies') ?>
     <form class="filter-bar card" method="get"><input type="hidden" name="tab" value="companies"><input type="hidden" name="status" value="<?= e($filter) ?>"><input type="search" name="q" value="<?= e($search) ?>" placeholder="Search company or email"><button class="btn">Search</button></form>
+    <?php if (in_array('pending', array_column($rows, 'status'), true)): ?>
+      <?= bulk_bar('company-page', 'company', 'companies') ?>
+    <?php endif; ?>
     <div class="card table-wrap"><table class="table">
-      <tr><th>Company</th><th>Owner</th><th>Jobs</th><th>Status</th><th>Contact visible</th><th></th></tr>
+      <tr><th>Pick</th><th>Company</th><th>Owner</th><th>Jobs</th><th>Status</th><th>Contact visible</th><th></th></tr>
       <?php foreach ($rows as $r): ?>
         <tr>
+          <td><?= $r['status'] === 'pending' ? bulk_check('company-page', $r['id'], $r['name']) : '' ?></td>
           <td><a href="company.php?id=<?= (int)$r['id'] ?>"><strong><?= e($r['name']) ?></strong></a><div class="small muted"><?= e($r['industry'] ?: '') ?> <?= e($r['location'] ?: '') ?></div></td>
           <td><?= e($r['owner']) ?><div class="small muted"><?= e($r['owner_email']) ?></div><?= $r['is_banned'] ? '<span class="badge">suspended</span>' : '' ?></td>
           <td><?= (int)$r['jobs'] ?></td>
@@ -279,8 +308,10 @@ include __DIR__ . '/includes/header.php';
           </td>
         </tr>
       <?php endforeach; ?>
-      <?php if (!$rows): ?><tr><td colspan="6" class="muted">No companies found.</td></tr><?php endif; ?>
+      <?php if (!$rows): ?><tr><td colspan="7" class="muted">No companies found.</td></tr><?php endif; ?>
     </table></div>
+    <?= pagination($page, $total, $per) ?>
+
 
   <?php elseif ($tab === 'seekers' || $tab === 'employers'):
     $isSeekers = $tab === 'seekers';
@@ -462,4 +493,44 @@ include __DIR__ . '/includes/header.php';
   <?php endif; ?>
   </div>
 </div>
+<?php if (in_array($tab, ['companies','approvals'], true)): ?>
+<style>
+.bulk-bar,.bulk-bar label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.bulk-bar{padding:12px 16px;margin:10px 0;border:1px solid #d6e4fa;background:#f2f7ff;border-radius:14px;font-size:14px}
+.bulk-bar label{cursor:pointer;font-weight:650}
+.bulk-bar [data-bulk-count]{color:#345789;margin-right:auto}
+.bulk-bar button:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
+.bulk-bar button[value=reject]{color:#ac2031;border-color:#efbcc3;background:white}
+input.queue-check{width:18px;height:18px;cursor:pointer;accent-color:#1265db;flex-shrink:0}
+.table tr:has(.queue-check:checked),.queue-item:has(.queue-check:checked){background:#eff6ff}
+.card-head:has(.bulk-bar){flex-wrap:wrap}
+</style>
+<script>
+document.querySelectorAll('form.bulk-bar').forEach(form => {
+  const all = form.querySelector('[data-bulk-all]');
+  const items = Array.from(form.elements).filter(el => el.name === 'ids[]');
+  const buttons = form.querySelectorAll('button');
+  function update() {
+    const n = items.filter(el => el.checked).length;
+    all.checked = n > 0 && n === items.length;
+    all.indeterminate = n > 0 && n < items.length;
+    form.querySelector('[data-bulk-count]').textContent = n + ' of ' + items.length + ' selected';
+    buttons.forEach(el => el.disabled = !n);
+    return n;
+  }
+  all.addEventListener('change', () => {
+    items.forEach(el => el.checked = all.checked);
+    update();
+  });
+  items.forEach(el => el.addEventListener('change', update));
+  form.addEventListener('submit', event => {
+    const n = update();
+    const verb = event.submitter?.value === 'approve' ? 'Approve' : 'Reject';
+    if (!n || !event.submitter || !confirm(verb + ' selected ' + form.dataset.noun + ' (' + n + ')? Owners will be notified.')) event.preventDefault();
+  });
+  window.addEventListener('pageshow', update);
+  update();
+});
+</script>
+<?php endif; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

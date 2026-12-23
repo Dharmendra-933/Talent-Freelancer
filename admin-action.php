@@ -12,10 +12,18 @@ $note = mb_substr(input('note'), 0, 500);
 $back = input('back');
 $back = ($back !== '' && preg_match('#^[a-z0-9\-]+\.php(\?[^\s]*)?$#i', $back)) ? $back : 'admin.php?tab=approvals';
 
-// Bulk approve: ids[] + type
-$ids = array_filter(array_map('intval', (array)($_POST['ids'] ?? [])));
-if (!$ids && $id) $ids = [$id];
-if (!$ids) redirect($back);
+// A bulk decision must never overwrite a review made since the list was opened.
+$bulk = isset($_POST['ids']);
+$ids = [$id];
+if ($bulk) {
+    if (!is_array($_POST['ids']) || !in_array($type, ['company','job','profile'], true)
+        || !in_array($action, ['approve','reject'], true)) redirect($back);
+    $ids = array_unique(array_filter($_POST['ids'], static function ($value) {
+        return is_string($value) && ctype_digit($value) && (int)$value > 0;
+    }));
+}
+if (!$ids || (!$bulk && $id <= 0)) redirect($back);
+$pending = !$bulk ? '' : ($type === 'profile' ? " AND profile_status='pending' AND role='member'" : " AND status='pending'");
 
 $done = 0;
 foreach ($ids as $id) {
@@ -24,11 +32,11 @@ foreach ($ids as $id) {
             $c = q('SELECT * FROM companies WHERE id = ?', [$id])->fetch();
             if (!$c) break;
             if ($action === 'approve') {
-                q("UPDATE companies SET status='approved', status_note=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?", [uid(), $id]);
+                if (!q("UPDATE companies SET status='approved', status_note=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?" . $pending, [uid(), $id])->rowCount() && $bulk) break;
                 notify($c['user_id'], '✅ Your company "' . $c['name'] . '" has been approved. You can now post unlimited jobs for free!', 'post-job.php');
                 log_activity('company_approved', 'Approved company: ' . $c['name'], 'company.php?id=' . $id);
             } elseif ($action === 'reject') {
-                q("UPDATE companies SET status='rejected', status_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?", [$note ?: null, uid(), $id]);
+                if (!q("UPDATE companies SET status='rejected', status_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?" . $pending, [$note ?: null, uid(), $id])->rowCount() && $bulk) break;
                 notify($c['user_id'], '❌ Your company "' . $c['name'] . '" was not approved.' . ($note ? ' Reason: ' . $note : '') . ' Please update and re-submit.', 'company-edit.php');
                 log_activity('company_rejected', 'Rejected company: ' . $c['name'] . ($note ? " ($note)" : ''), 'company.php?id=' . $id);
             }
@@ -40,12 +48,12 @@ foreach ($ids as $id) {
             if (!$j) break;
             if ($action === 'approve') {
                 // A job that was already hired / completed keeps its progress status
-                $newStatus = in_array($j['status'], ['pending', 'rejected'], true) ? 'open' : $j['status'];
-                q('UPDATE jobs SET status=?, status_note=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?', [$newStatus, uid(), $id]);
+                $newStatus = ($bulk || in_array($j['status'], ['pending', 'rejected'], true)) ? 'open' : $j['status'];
+                if (!q('UPDATE jobs SET status=?, status_note=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?' . $pending, [$newStatus, uid(), $id])->rowCount() && $bulk) break;
                 notify($j['client_id'], '✅ Your job "' . $j['title'] . '" is approved and now live on the website.', 'job.php?id=' . $id);
                 log_activity('job_approved', 'Approved job: ' . $j['title'], 'job.php?id=' . $id);
             } elseif ($action === 'reject') {
-                q("UPDATE jobs SET status='rejected', status_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?", [$note ?: null, uid(), $id]);
+                if (!q("UPDATE jobs SET status='rejected', status_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?" . $pending, [$note ?: null, uid(), $id])->rowCount() && $bulk) break;
                 notify($j['client_id'], '❌ Your job "' . $j['title'] . '" was not approved.' . ($note ? ' Reason: ' . $note : '') . ' Edit it to re-submit.', 'job.php?id=' . $id);
                 log_activity('job_rejected', 'Rejected job: ' . $j['title'] . ($note ? " ($note)" : ''), 'job.php?id=' . $id);
             } elseif ($action === 'delete') {
@@ -59,11 +67,11 @@ foreach ($ids as $id) {
             $u = q("SELECT * FROM users WHERE id = ? AND role = 'member'", [$id])->fetch();
             if (!$u) break;
             if ($action === 'approve') {
-                q("UPDATE users SET profile_status='approved', profile_note=NULL WHERE id=?", [$id]);
+                if (!q("UPDATE users SET profile_status='approved', profile_note=NULL WHERE id=?" . $pending, [$id])->rowCount() && $bulk) break;
                 notify($id, '✅ Your profile has been approved and is now visible to employers.', 'profile.php?id=' . $id);
                 log_activity('profile_approved', 'Approved profile: ' . $u['name'], 'profile.php?id=' . $id);
             } elseif ($action === 'reject') {
-                q("UPDATE users SET profile_status='rejected', profile_note=? WHERE id=?", [$note ?: null, $id]);
+                if (!q("UPDATE users SET profile_status='rejected', profile_note=? WHERE id=?" . $pending, [$note ?: null, $id])->rowCount() && $bulk) break;
                 notify($id, '✏️ Your profile needs changes before it can be published.' . ($note ? ' Note: ' . $note : ''), 'profile-edit.php');
                 log_activity('profile_rejected', 'Rejected profile: ' . $u['name'] . ($note ? " ($note)" : ''), 'profile.php?id=' . $id);
             }
@@ -101,5 +109,6 @@ foreach ($ids as $id) {
 }
 
 $verbs = ['approve' => 'approved', 'reject' => 'rejected', 'ban' => 'suspended', 'unban' => 'restored', 'delete' => 'deleted', 'resolve' => 'resolved'];
-flash('success', $done . ' item' . ($done === 1 ? '' : 's') . ' ' . ($verbs[$action] ?? 'updated') . '.');
+$skipped = $bulk ? count($ids) - $done : 0;
+flash($done ? 'success' : 'error', $done . ' item' . ($done === 1 ? '' : 's') . ' ' . ($verbs[$action] ?? 'updated') . '.' . ($skipped ? ' Skipped ' . $skipped . ' no longer pending.' : ''));
 redirect($back);
