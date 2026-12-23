@@ -58,6 +58,10 @@ if (is_post() && input('form') === 'settings') {
 }
 
 $tab = input('tab', 'overview');
+if ($tab==='facebook') {
+    require_once __DIR__.'/includes/banner/social.php';
+    $fbRow=tf_fb_admin();
+}
 $search = input('q');
 $like = '%' . $search . '%';
 $filter = input('status');
@@ -83,6 +87,7 @@ $pendingAll = $n['p_companies'] + $n['p_jobs'] + $n['p_profiles'];
 
 $menu = [
     'overview'     => ['📊', 'Overview', 0],
+    'facebook'     => ['f', 'Facebook', 0],
     'approvals'    => ['✅', 'Approvals', $pendingAll],
     'companies'    => ['🏢', 'Companies', $n['p_companies']],
     'seekers'      => ['🎓', 'Job seekers', $n['p_profiles']],
@@ -154,7 +159,9 @@ include __DIR__ . '/includes/header.php';
   </aside>
 
   <div class="admin-main">
-  <?php if ($tab === 'overview'):
+  <?php if ($tab === 'facebook'): ?>
+    <?php require __DIR__.'/includes/banner/facebook-panel.php'; ?>
+  <?php elseif ($tab === 'overview'):
     $recent = q('SELECT a.*, u.name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 12')->fetchAll();
     $days = [];
     foreach (q("SELECT DATE(created_at) d, COUNT(*) c FROM users WHERE created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY DATE(created_at)")->fetchAll() as $r) $days[$r['d']] = (int)$r['c'];

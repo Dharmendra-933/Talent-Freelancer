@@ -2,6 +2,8 @@
 require_once __DIR__.'/../job-seo.php';
 require_once __DIR__.'/render.php';
 
+require_once __DIR__.'/facebook.php';
+
 const SOCIAL_OPTIONS = [
     'qualification'=>['Student','BCA','BBA','B.Tech','B.Com','BA','B.Sc','MCA','MBA','Graduate','Diploma','Postgraduate'],
     'level'=>['Fresher','Experienced'],
@@ -20,6 +22,25 @@ function social_install()
         UNIQUE KEY source(kind,source_id), INDEX queue(phase,approved_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     q("INSERT INTO settings(name,value) VALUES ('social_schema','1') ON DUPLICATE KEY UPDATE value='1'");
+}
+
+// Only jobs created after activation. Never import the historical backlog.
+function social_job_drafts()
+{
+    q("INSERT INTO settings(name,value) SELECT 'social_job_start',COALESCE(MAX(id),0) FROM jobs
+        ON DUPLICATE KEY UPDATE name='social_job_start'");
+    $start=q("SELECT value FROM settings WHERE name='social_job_start'")->fetchColumn();
+    if (!is_numeric($start)) return;
+    $jobs=q("SELECT j.id,j.client_id FROM jobs j
+        JOIN companies c ON c.id=j.company_id AND c.user_id=j.client_id
+        JOIN users u ON u.id=j.client_id
+        LEFT JOIN social_cards sc ON sc.kind='job' AND sc.source_id=j.id
+        WHERE j.id>? AND sc.id IS NULL AND c.status='approved' AND u.account_type='employer'
+        AND ".active_job_sql()." ORDER BY j.id LIMIT 100",[(int)$start])->fetchAll();
+    foreach ($jobs as $job) {
+        q("INSERT INTO social_cards(kind,source_id,owner_id) VALUES('job',?,?)
+           ON DUPLICATE KEY UPDATE source_id=VALUES(source_id)",[$job['id'],$job['client_id']]);
+    }
 }
 
 function social_choices($post)
@@ -112,16 +133,14 @@ function social_digest($data,$row)
 function social_valid($row)
 {
     $data=social_payload($row);
-    return $data && $row['consent_at'] && hash_equals((string)$row['fingerprint'],social_digest($data,$row)) ? $data : null;
+    $authorized = $row['consent_at'] || ($row['kind']==='job' && $row['approved_by'] && $row['approved_at']);
+    return $data && $authorized && hash_equals((string)$row['fingerprint'],social_digest($data,$row)) ? $data : null;
 }
 
 function social_page()
 {
-    // Live release is private-only. Publishing needs separate, explicit server configuration.
-    if (PHP_SAPI!=='cli' && !is_file(__DIR__.'/worker.php')) return '';
-    if (getenv('TF_SOCIAL_RELEASE')!=='facebook-approved') return '';
-    $page=getenv('TF_FACEBOOK_PAGE_ID');
-    return preg_match('/^[0-9]{5,25}$/D',(string)$page) && getenv('TF_FACEBOOK_PAGE_TOKEN') ? $page : '';
+    if (!is_file(__DIR__.'/worker.php') || getenv('TF_SOCIAL_RELEASE')!=='facebook-approved') return '';
+    return tf_fb_ready() && tf_fb_token(tf_fb_record()) ? TF_TARGET_PAGE : '';
 }
 
 function social_content_key($data)
@@ -162,7 +181,7 @@ function social_transition($id,$action,$post)
         q("UPDATE social_cards SET phase='draft',consent_at=NULL,fingerprint=NULL,approved_at=NULL,approved_by=NULL WHERE id=?",[$id]);
         return true;
     }
-    if ($owner && $phase==='draft' && $action==='rotate') {
+    if (($owner || (is_admin() && $r['kind']==='job')) && $phase==='draft' && $action==='rotate') {
         q("UPDATE social_cards SET variant=variant+1 WHERE id=?",[$id]);
         return true;
     }
@@ -173,6 +192,12 @@ function social_transition($id,$action,$post)
     $data=social_payload($r);
     if (!$data || !banner_ready() || !social_page() || !is_string($post['digest']??null)
         || !hash_equals(social_digest($data,$r),$post['digest'])) return false;
+    if (is_admin() && $r['kind']==='job' && $phase==='draft' && $action==='queue_job'
+        && ($post['checked']??'')==='1' && !$r['attempted_at'] && social_enabled()) {
+        return q("UPDATE social_cards SET phase='queued',approved_by=?,approved_at=UTC_TIMESTAMP(),
+            fingerprint=?,content_key=? WHERE id=? AND phase='draft' AND attempted_at IS NULL",
+            [uid(),$post['digest'],social_content_key($data),$id])->rowCount()===1;
+    }
     if ($owner && $phase==='draft' && $action==='request' && ($post['consent']??'')==='1'
         && ($r['kind']==='job' || ($post['adult']??'')==='1')) {
         q("UPDATE social_cards SET phase='review',consent_at=UTC_TIMESTAMP(),fingerprint=? WHERE id=?",[$post['digest'],$id]);

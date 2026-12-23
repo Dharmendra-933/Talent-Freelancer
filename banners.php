@@ -12,6 +12,7 @@ $row=null;
 $data=null;
 try {
     social_install();
+    if (!$id && !is_post() && input('sample')==='') social_job_drafts();
     if (is_post()) {
         $ok=social_locked(function() use ($id,$admin) {
             if ($admin && ($_POST['action']??'')==='switch') {
@@ -28,7 +29,7 @@ try {
     }
     if ($id) {
         $row=q('SELECT * FROM social_cards WHERE id=?',[$id])->fetch();
-        if (!$row || ($admin ? $row['phase']==='draft' : (int)$row['owner_id']!==uid())) {
+        if (!$row || ($admin ? ($row['phase']==='draft' && $row['kind']!=='job') : (int)$row['owner_id']!==uid())) {
             http_response_code(404); exit('Not available');
         }
         $data=$row['phase']==='draft' ? social_payload($row,true) : social_valid($row);
@@ -83,6 +84,23 @@ include __DIR__.'/includes/header.php';
 <?php if ($admin && !$row): ?>
   <h1>Social media manager</h1>
   <section class="card">
+    <h2>Facebook job drafts</h2>
+    <p>Talent Freelancer - Jobs &middot; <?= e(TF_TARGET_PAGE) ?>. New public jobs appear here for your review. Nothing posts without approval.</p>
+    <div class="tf-list">
+    <?php $draftCount=0;
+    foreach(q("SELECT sc.* FROM social_cards sc JOIN jobs j ON sc.source_id=j.id JOIN users u ON u.id=j.client_id
+        WHERE sc.kind='job' AND sc.phase='draft' AND sc.attempted_at IS NULL AND ".active_job_sql()." ORDER BY sc.id DESC LIMIT 60")->fetchAll() as $draftRow):
+        $preview=social_payload($draftRow);
+        if (!$preview) continue;
+        $draftCount++; ?>
+      <a class="card" href="banners.php?card=<?= (int)$draftRow['id'] ?>">
+        <strong><?= e($preview['title']) ?></strong>
+        <p><?= e($preview['subtitle']) ?></p>Review banner &amp; caption
+      </a>
+    <?php endforeach; if (!$draftCount): ?><p>No new eligible jobs yet.</p><?php endif; ?>
+    </div>
+  </section>
+  <section class="card">
     <h2>Your banner library</h2>
     <p>Live job alerts, student welcomes, career posts and festival designs. Private drafts stay with their owners.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px">
@@ -94,7 +112,8 @@ include __DIR__.'/includes/header.php';
   </section>
   <div class="card">
     <h2>Facebook posting is <?= social_enabled()?'on':'off' ?></h2>
-    <p><?= social_page()?'Page '.e(social_page()):'No Page connected. Private previews are available.' ?> &middot; Maximum 3 posts per day, at least 3 hours apart. Requires the scheduled worker.</p>
+    <a class="btn btn-outline" href="admin.php?tab=facebook">Manage Facebook connection</a>
+    <p>Maximum 3 posts per day, at least 3 hours apart. Requires the scheduled worker.</p>
     <?php if (!banner_ready()): ?><p>GD with FreeType is required for previews.</p><?php endif; ?>
     <?php if (social_page()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="switch">
       <button class="btn btn-outline" name="enabled" value="<?= social_enabled()?0:1 ?>"><?= social_enabled()?'Pause posting':'Enable posting for approved banners' ?></button>
@@ -170,7 +189,13 @@ include __DIR__.'/includes/header.php';
       <form class="card form" method="post">
         <?= csrf_field() ?><input type="hidden" name="card" value="<?= (int)$id ?>"><input type="hidden" name="digest" value="<?= e($digest) ?>">
         <?php if ($row['remote_id']): ?><p>Facebook reference <?= e($row['remote_id']) ?></p><?php endif; ?>
-        <?php if (!$admin && $draft): ?>
+        <?php if ($admin && $draft && !$student): ?>
+          <h2>Talent Freelancer - Jobs</h2>
+          <?php if ($data && social_enabled()): ?>
+            <label><input type="checkbox" name="checked" value="1" required> I reviewed this banner and caption and have permission to publish this job on this Page.</label>
+            <button class="btn" name="action" value="queue_job">Approve for Facebook queue</button>
+          <?php else: ?><p>Private draft. Publishing requires an eligible preview and an enabled Facebook connection.</p><?php endif; ?>
+        <?php elseif (!$admin && $draft): ?>
           <h2>Optional public promotion</h2>
           <?php if (!social_page()): ?><p>Facebook is not connected. Nothing will be published.</p>
           <?php elseif (!$data || !social_payload($row) || !banner_ready()): ?><p>Available after approval and a valid preview.</p>
