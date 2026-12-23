@@ -5,7 +5,7 @@ require_once __DIR__.'/includes/banner/library.php';
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex');
 $noIndex=true;
-$groups=['jobs'=>'Job alerts','students'=>'Student welcomes','companies'=>'Companies','marketing'=>'Campaigns','guides'=>'Blog posts','events'=>'Festivals','calendar'=>'Calendar','all'=>'All banners'];
+$groups=['jobs'=>'Job alerts','students'=>'Student welcomes','companies'=>'Companies','marketing'=>'Campaigns','guides'=>'Blog posts','events'=>'Festivals','calendar'=>'Calendar','due'=>'Due for review','all'=>'All banners'];
 $group=input('group','jobs');
 if(!isset($groups[$group])) $group='jobs';
 $format=input('format','square');
@@ -35,38 +35,49 @@ try {
         $action=$_POST['action']??'';
         $item=$items[$ref]??null;
         $day=input('day');
-        if (!$item || !hash_equals($item['version'],input('v'))) {
+        if ($action==='auto' && $group==='jobs') {
+            $added=studio_schedule('',library_day(),'',$format,'');
+            flash($added?'success':'error',$added?"Added $added job reminders for the next seven days.":"No free slots or new distinct jobs.");
+        } elseif (!$item || !hash_equals($item['version'],input('v'))) {
             flash('error','Refresh the library before editing a changed banner.');
         } elseif ($action==='rotate') {
             q("INSERT INTO banner_plans(ref_key,revision) VALUES (?,1) ON DUPLICATE KEY UPDATE revision=revision+1",[$ref]);
             flash('success','Design refreshed. No post was sent.');
-        } elseif ($action==='clear' || ($action==='plan' && library_valid_day($day))) {
-            $date=$action==='clear'?null:$day;
-            q("INSERT INTO banner_plans(ref_key,plan_day,format_name) VALUES(?,?,?) ON DUPLICATE KEY UPDATE plan_day=?,format_name=?",[$ref,$date,$format,$date,$format]);
-            flash('success',$date?'Calendar updated. This is a reminder only.':'Removed from calendar.');
+        } elseif ($action==='clear') {
+            q("UPDATE banner_plans SET plan_day=NULL,plan_time=NULL WHERE ref_key=?",[$ref]);
+            flash('success','Removed from calendar.');
+        } elseif ($action==='plan' && library_valid_day($day) && in_array(input('hour'),LIBRARY_TIMES,true)) {
+            $added=studio_schedule($ref,$day,input('hour'),$format,input('v'));
+            flash($added?'success':'error',$added?'Private reminder saved.':'Duplicate job, past time, or slot already taken. Check the calendar.');
         } else flash('error','Choose today or a future date.');
         redirect($base.($item?'#'.$ref:''));
     }
+} catch(DomainException $error) {
+    flash('error','Refresh before scheduling.'); redirect($base);
 } catch(Throwable $error) {
     http_response_code(503); exit('Banner library unavailable. Check database and image support.');
 }
+$clock=gmdate('Y-m-d H:i',time()+19800);
+$isDue=fn($row)=>$row['date'] && $row['date'].' '.$row['time']<=$clock;
+$calendar=in_array($group,['calendar','due'],true);
 $counts=array_fill_keys(array_keys($groups),0);
 $counts['all']=count($items);
 foreach ($items as $item) {
     $counts[$item['group']]++;
+    if ($isDue($item)) $counts['due']++;
     if ($item['date']) $counts['calendar']++;
 }
-$filtered=array_filter($items,function($item) use ($group,$search) {
-    return ($group==='all' || $group===$item['group'] || ($group==='calendar' && $item['date']))
+$filtered=array_filter($items,function($item) use ($group,$search,$isDue) {
+    return (($group==='due' && $isDue($item)) || $group==='all' || $group===$item['group'] || ($group==='calendar' && $item['date']))
         && ($search==='' || stripos($item['name'].' '.$item['source'].' '.$item['key'],$search)!==false);
 });
-if ($group==='calendar') uasort($filtered,fn($a,$b)=>strcmp($a['date'],$b['date']));
+if ($calendar) uasort($filtered,fn($a,$b)=>strcmp($a['date'].$a['time'],$b['date'].$b['time']));
 $pages=max(1,(int)ceil(count($filtered)/12));
 $page=min($page,$pages);
 $visible=array_slice($filtered,($page-1)*12,12,true);
 $manifest=[];
 foreach($filtered as $key=>$item) {
-    $variant=$group==='calendar'?$item['format']:$format;
+    $variant=$calendar?$item['format']:$format;
     $manifest[]=['url'=>'banner-library.php?'.http_build_query(['image'=>$key,'format'=>$variant,'v'=>$item['version']]),
         'name'=>preg_replace('/[^a-z0-9-]/','',$key).'-'.$variant, 'caption'=>$item['payload']['caption']];
 }
@@ -99,7 +110,7 @@ include __DIR__.'/includes/header.php';
   <section class="lib-intro">
     <div class="lib-pill">ADMIN ONLY &nbsp; / &nbsp; <?= social_enabled()?'POSTING ENABLED':'POSTING OFF' ?></div>
     <h1>Banner library</h1>
-    <p><?= $counts['jobs'] ?> job alerts &middot; <?= $counts['students'] ?> student welcomes &middot; 36 design combinations</p>
+    <p><?= $counts['jobs'] ?> job alerts &middot; <?= $counts['students'] ?> student welcomes &middot; 108 design combinations</p>
     <p>New eligible records appear automatically. Student images may include first names. Get permission before sharing.</p>
     <a href="banners.php">Consent, pending approvals and post history &rarr;</a>
   </section>
@@ -108,10 +119,18 @@ include __DIR__.'/includes/header.php';
       <a class="lib-link" <?= $key===$group?'aria-current="page"':'' ?> href="banner-library.php?group=<?= $key ?>&amp;format=<?= e($format) ?>"><?= e($title) ?> &middot; <?= $counts[$key] ?></a>
     <?php endforeach; ?>
   </nav>
+  <?php if ($group==='jobs' && $search===''): ?>
+  <form method="post" action="<?= e($base) ?>" class="card lib-bar">
+    <?= csrf_field() ?><input type="hidden" name="format" value="<?= e($format) ?>">
+    <button class="btn" name="action" value="auto">Auto-plan 7 days</button>
+    <span class="small">All job pages &middot; <?= e(BANNER_FORMATS[$format][0]) ?> &middot; up to 3 per day at 09:00, 13:00 and 18:00 IST.<br>
+    Duplicate jobs are skipped. Private reminders only. No public posting.</span>
+  </form>
+  <?php endif; ?>
   <form class="lib-bar" method="get">
     <input type="hidden" name="group" value="<?= e($group) ?>">
     <input type="search" name="search" aria-label="Search banners" value="<?= e($search) ?>" placeholder="Search this collection">
-    <?php if ($group!=='calendar'): ?>
+    <?php if (!$calendar): ?>
     <select name="format" aria-label="Export format">
       <?php foreach (BANNER_FORMATS as $k=>[$label,$width,$height]): ?><option value="<?= $k ?>" <?= $format===$k?'selected':'' ?>><?= e($label) ?> &middot; <?= $width ?> x <?= $height ?></option><?php endforeach; ?>
     </select>
@@ -121,14 +140,14 @@ include __DIR__.'/includes/header.php';
     <button type="button" id="lib-stop" hidden class="btn btn-outline">Stop</button><?php endif; ?>
     <output id="lib-status" aria-live="polite"></output>
   </form>
-  <p class="small muted"><?= $group==='calendar'?'Private plan by date (India time). Items use current data and saved formats. This does not schedule public posts.':'ZIP includes all matching banners across pages and separate caption files. Check details and obtain permission before sharing.' ?></p>
+  <p class="small muted"><?= $calendar?'Private plan by date (India time). Items use current data and saved formats. This does not schedule public posts.':'ZIP includes all matching banners across pages and separate caption files. Check details and obtain permission before sharing.' ?></p>
   <?php if (!banner_ready()): ?><p>Rendering needs GD, FreeType and the bundled fonts.</p><?php endif; ?>
-  <?php if (!$visible): ?><div class="card"><?= $group==='calendar'?'Use Plan date on a banner to add a reminder.':'No eligible banners match this selection.' ?></div><?php endif; ?>
+  <?php if (!$visible): ?><div class="card"><?= $calendar?'No reminders here. Use Caption and schedule on a banner to add one.':'No eligible banners match this selection.' ?></div><?php endif; ?>
   <div class="lib-grid">
   <?php $last=''; foreach ($visible as $key=>$item):
-    $fmt=$group==='calendar'?$item['format']:$format;
+    $fmt=$calendar?$item['format']:$format;
     $url='banner-library.php?'.http_build_query(['image'=>$key,'format'=>$fmt,'v'=>$item['version']]);
-    if ($group==='calendar' && $last!==$item['date']): $last=$item['date']; ?>
+    if ($calendar && $last!==$item['date']): $last=$item['date']; ?>
       <h2 class="lib-day"><?= e(date('D, j M Y',strtotime($last))) ?></h2>
     <?php endif; ?>
     <article class="card lib-item" id="<?= e($key) ?>">
@@ -142,7 +161,7 @@ include __DIR__.'/includes/header.php';
         </details>
       <?php endif ?>
       <h3><?= e($item['name']) ?></h3>
-      <p class="small"><?= e($item['source']) ?><?= $item['date']?' &middot; '.e($item['date']):'' ?></p>
+      <p class="small"><?= e($item['source']) ?><?= $item['date']?' &middot; '.e($item['date'].' '.($item['time']?$item['time'].' IST':'Date only')):'' ?></p>
       <form method="post" action="<?= e($base) ?>">
         <?= csrf_field() ?><input type="hidden" name="ref" value="<?= e($key) ?>"><input type="hidden" name="v" value="<?= e($item['version']) ?>">
         <input type="hidden" name="format" value="<?= e($fmt) ?>">
@@ -150,12 +169,15 @@ include __DIR__.'/includes/header.php';
           <a class="btn btn-sm" href="<?= e($url) ?>&amp;save=1">Download PNG</a>
           <button class="btn btn-sm btn-outline" name="action" value="rotate" formnovalidate>Regenerate</button>
         </div>
-        <details><summary>Caption &amp; plan date</summary>
+        <details><summary>Caption &amp; schedule</summary>
           <p class="lib-caption"><?= e($item['payload']['caption']) ?></p>
           <div class="lib-bar">
             <input type="date" name="day" aria-label="Plan date" min="<?= library_day() ?>" value="<?= e($item['date']) ?>" required>
-            <button class="btn btn-sm" name="action" value="plan">Plan date</button>
-            <?php if ($item['date']): ?><button formnovalidate class="btn btn-sm btn-outline" name="action" value="clear">Remove date</button><?php endif; ?>
+            <select name="hour" aria-label="Time in India">
+              <?php foreach (LIBRARY_TIMES as $hour): ?><option value="<?= $hour ?>" <?= $item['time']===$hour?'selected':'' ?>><?= $hour ?> IST</option><?php endforeach; ?>
+            </select>
+            <button class="btn btn-sm" name="action" value="plan">Schedule reminder</button>
+            <?php if ($item['date']): ?><button formnovalidate class="btn btn-sm btn-outline" name="action" value="clear">Clear reminder</button><?php endif; ?>
           </div>
         </details>
       </form>

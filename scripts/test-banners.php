@@ -22,11 +22,41 @@ foreach([$student,$job] as $data) {
     }
 }
 $styles=[];
-foreach(range(0,35) as $i) $styles[]=banner_style($i);
-expect_banner(count(array_unique($styles))===36,'Duplicate style');
+foreach(range(0,107) as $i) $styles[]=banner_style($i);
+expect_banner(count(array_unique($styles))===108,'Duplicate style');
 foreach(BANNER_FORMATS as $format=>[$label,$width,$height]) {
     $png=banner_png($job,17,$format);
     $size=getimagesizefromstring($png);
     expect_banner($size[0]===$width && $size[1]===$height,'Wrong format: '.$label);
 }
-echo "Passed privacy, 36 styles and all sizes\n";
+require_once __DIR__.'/../includes/banner/planner.php';
+$images=[];
+foreach(range(0,107) as $i) {
+    $images[hash('sha256',banner_png($job,$i,'square',true))]=true;
+}
+expect_banner(count($images)===108,'Duplicate thumbnail');
+$job['facts']=['Remote | Entry level'];
+$job['title']='PHP Developer';
+$caption=studio_caption('jobs',$job,0);
+foreach(['#TechJobs','#RemoteJobs','#FresherJobs',$job['url']] as $token)
+    expect_banner(strpos($caption,$token)!==false,'Missing '.$token);
+$items=[];
+foreach(range(1,30) as $id) {
+    $job['title']='Developer '.($id===2?1:$id);
+    $items['job-'.$id]=['group'=>'jobs','payload'=>$job,'date'=>'','time'=>''];
+}
+$items=['student'=>['group'=>'students','date'=>'','time'=>'']]+$items;
+$day='2030-01-01';
+$now=$day.' 09:01';
+$batch=studio_slots($items,$day,$now,21);
+expect_banner(count($batch)===20 && !isset($batch['job-2']) && !isset($batch['student']),'Capacity or duplicate failure');
+expect_banner($batch['job-1']===[$day,'13:00'],'Past time selected');
+foreach ($batch as $key=>[$date,$hour]) {
+    $items[$key]['date']=$date;
+    $items[$key]['time']=$hour;
+}
+expect_banner(!studio_slots($items,$day,$now,21),'Repeated batch scheduled');
+expect_banner(!studio_slots($items,'2030-01-08',$now,1,'job-2','18:00'),'Duplicate role allowed');
+expect_banner(!studio_slots($items,$day,$now,1,'student','13:00'),'Double booking');
+expect_banner(count(studio_slots($items,'2030-01-08',$now,1,'job-1','13:00'))===1,'Reschedule failed');
+echo "Passed privacy, 108 renders, formats, captions, scheduling and duplicates\n";

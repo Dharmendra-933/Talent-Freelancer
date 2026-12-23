@@ -1,16 +1,20 @@
 <?php
 require_once __DIR__.'/social.php';
+require_once __DIR__.'/planner.php';
 require_once __DIR__.'/../guides.php';
 
 function library_install()
 {
-    if (setting('banner_library_v1')==='1') return;
+    if (setting('banner_library_v2')==='1') return;
     q("CREATE TABLE IF NOT EXISTS banner_plans (
         ref_key VARCHAR(96) PRIMARY KEY, revision INT UNSIGNED NOT NULL DEFAULT 0,
         plan_day DATE NULL, format_name VARCHAR(20) NOT NULL DEFAULT 'square',
         INDEX by_day(plan_day)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    q("INSERT INTO settings(name,value) VALUES ('banner_library_v1','1') ON DUPLICATE KEY UPDATE value='1'");
+    if (!q("SHOW COLUMNS FROM banner_plans LIKE 'plan_time'")->fetch()) {
+        q("ALTER TABLE banner_plans ADD plan_time CHAR(5) NULL");
+    }
+    q("INSERT INTO settings(name,value) VALUES ('banner_library_v2','1') ON DUPLICATE KEY UPDATE value='1'");
 }
 
 function library_day()
@@ -47,9 +51,10 @@ function library_items($only='')
         if (!$data || ($only!=='' && $only!==$key)) return;
         $plan=$plans[$key]??[];
         $rev=(int)($plan['revision']??0);
-        // Coprime steps visit every one of the 36 styles before cycling.
+        // Coprime steps visit every one of the 108 styles before cycling.
         $design=$seed*11+$rev*10000000019;
-        $items[$key]=['key'=>$key,'group'=>$category,'name'=>$title,'source'=>$source,
+        $data['caption']=studio_caption($category,$data,$design);
+        $items[$key]=['time'=>$plan['plan_time']??'','key'=>$key,'group'=>$category,'name'=>$title,'source'=>$source,
             'design'=>$design,'revision'=>$rev,'date'=>$plan['plan_day']??'',
             'format'=>$plan['format_name']??'square','payload'=>$data,
             'version'=>library_key(json_encode([$design,$data],JSON_THROW_ON_ERROR))];

@@ -5,7 +5,7 @@ const BANNER_FORMATS = [
     'whatsapp'=>['WhatsApp status',1080,1920], 'linkedin'=>['LinkedIn post',1200,630]
 ];
 const BANNER_FRAMES=['Studio','Editorial','Poster','Ticket','Spotlight','Notebook'];
-const BANNER_ART=['Orbit','Staircase','Bloom','Ribbon','Prism','Wave'];
+const BANNER_ART=['Orbit','Staircase','Bloom','Ribbon','Prism','Wave','Sunburst','Mosaic','Diamond','Pulse','Chevron','Pinwheel','Halftone','Eclipse','Lattice','Terraces','Spark','Petals'];
 
 function banner_ready()
 {
@@ -17,7 +17,7 @@ function banner_ready()
 
 function banner_style($design)
 {
-    return BANNER_FRAMES[$design%6].' / '.BANNER_ART[intdiv($design,6)%6];
+    return BANNER_FRAMES[$design%6].' / '.BANNER_ART[intdiv($design,6)%18];
 }
 
 // Draw at the requested resolution. Leave breathing room for the controls on stories.
@@ -29,7 +29,7 @@ function banner_png(array $data,int $design,string $format='square',bool $thumb=
     $land=$w>$h;
     $story=$h>1600;
     $frame=$design%6;
-    $art=intdiv($design,6)%6;
+    $art=intdiv($design,6)%18;
     $seed=hash('sha256',$design.'/'.$data['kind']);
     $colors=[
         [0x092043,0x0065bc,0x84eeff,0xe2f8ff],[0x18204a,0x5031bc,0xd0ff71,0xf2eeff],
@@ -119,6 +119,63 @@ function banner_png(array $data,int $design,string $format='square',bool $thumb=
                     $d=$a*(.8+.22*cos($i+$n));
                     $dot($cx-$a+$i*$a/3,$cy+sin($i*.8)*$a*.55,$d,$i%2?$light:$deep);
                 }
+                break;
+            case 6:
+            case 11:
+            case 17:
+                $count=[6=>16,11=>6,17=>8][$art];
+                for ($i=0;$i<$count;$i++) {
+                    $v=$i*2*M_PI/$count+$n*.02;
+                    $u=$v+4/$count;
+                    $color=$i%2?$light:$deep;
+                    if ($art===17) $dot($cx+cos($v)*$a*.69,$cy+sin($v)*$a*.69,$a*.54,$color);
+                    else $poly([$cx,$cy,$cx+$a*cos($v),$cy+$a*sin($v),$cx+$a*cos($u),$cy+$a*sin($u)],$color);
+                }
+                $dot($cx,$cy,$a*($art===6?.82:.44),$art===6?$light:$deep);
+                break;
+            case 7:
+            case 12:
+            case 14:
+                $step=$a*.36;
+                for ($i=-2;$i<=2;$i++) for ($j=-2;$j<=2;$j++) {
+                    $x=$cx+$i*$step; $y=$cy+$j*$step;
+                    $color=($i+$j)%2?$light:$deep;
+                    if ($art===7) $box($x,$y,$step*.92,$step*.92,$color);
+                    if ($art===12) $dot($x,$y,$step*(.94-.15*abs($i-$j)),$color);
+                    if ($art===14) $poly([$x-$step*.48,$y,$x,$y-$step*.48,$x+$step*.48,$y,$x,$y+$step*.48],$color);
+                }
+                break;
+            case 8:
+            case 16:
+                foreach ([$deep,$light,$bg,$deep] as $i=>$color) {
+                    $r=$a*(1-$i*.24); $t=$r*.24;
+                    if ($art===8) $poly([$cx-$r,$cy,$cx,$cy-$r,$cx+$r,$cy,$cx,$cy+$r],$color);
+                    else $poly([$cx-$r,$cy,$cx-$t,$cy-$t,$cx,$cy-$r,$cx+$t,$cy-$t,$cx+$r,$cy,$cx+$t,$cy+$t,$cx,$cy+$r,$cx-$t,$cy+$t],$color);
+                }
+                break;
+            case 9:
+                for ($i=-6;$i<=6;$i++) {
+                    $r=$a*(.18+.72*abs(cos($i*.62)));
+                    $box($cx+$i*$a*.15,$cy-$r,$a*.10,2*$r,$i%2?$deep:$light);
+                }
+                break;
+            case 10:
+                for ($i=-1;$i<=1;$i++) {
+                    $x=$cx+$i*$a*.57;
+                    $poly([$x-$a*.4,$cy-$a*.7,$x,$cy-$a*.7,$x+$a*.44,$cy,$x,$cy+$a*.7,$x-$a*.4,$cy+$a*.7,$x,$cy],$i?$deep:$light);
+                }
+                break;
+            case 13:
+                $dot($cx,$cy,2*$a,$deep);
+                $dot($cx+$a*.3,$cy-$a*.23,$a*1.65,$bg);
+                $dot($cx+$a*.24,$cy-$a*.22,$a*.88,$light);
+                break;
+            case 15:
+                for ($i=0;$i<6;$i++) {
+                    $r=$a*(1-.13*$i);
+                    $box($cx-$r,$cy+$a*(.7-.29*$i),2*$r,$a*.24,$i%2?$deep:$light);
+                }
+                break;
         }
     };
     if ($frame===5) {

@@ -47,7 +47,7 @@ try {
         $data=$row['phase']==='draft' ? social_payload($row,true) : social_valid($row);
     }
     if (!is_post() && (input('sample')!=='' || input('png')!=='' || input('thumbnail')==='1')) session_write_close();
-    if ($admin && input('sample')!=='' && ctype_digit(input('sample')) && (int)input('sample')<36) {
+    if ($admin && input('sample')!=='' && ctype_digit(input('sample')) && (int)input('sample')<108) {
         $n=(int)input('sample');
         $sample=intdiv($n,6)%2===0
           ? ['kind'=>'job','title'=>['PHP Developer','Social Media Manager','Support Executive','Graphic Designer','Data Analyst','Frontend Developer'][$n%6],
@@ -116,9 +116,9 @@ include __DIR__.'/includes/header.php';
   <?php if (banner_ready()): ?>
   <section class="card">
     <h2>Design gallery</h2>
-    <p>36 styles. Fictional examples only. No student photos or contact details are used. Open a design to inspect it.</p>
+    <p>108 styles. Fictional examples only. No student photos or contact details are used. Open a design to inspect it.</p>
     <div class="tf-list">
-      <?php for ($sample=0;$sample<36;$sample++): ?>
+      <?php for ($sample=0;$sample<108;$sample++): ?>
         <a href="banners.php?sample=<?= $sample ?>"><img alt="<?= intdiv($sample,6)%2===0?'Job alert':'Welcome' ?> example <?= 1+$sample ?>" loading="lazy" src="banners.php?sample=<?= $sample ?>&amp;size=thumb"></a>
       <?php endfor; ?>
     </div>
