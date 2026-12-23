@@ -12,6 +12,38 @@ $note = mb_substr(input('note'), 0, 500);
 $back = input('back');
 $back = ($back !== '' && preg_match('#^[a-z0-9\-]+\.php(\?[^\s]*)?$#i', $back)) ? $back : 'admin.php?tab=approvals';
 
+if ($type === 'company' && $action === 'delete_rejected') {
+    $ids = $_POST['ids'] ?? [];
+    if (input('confirmed') !== 'yes' || !is_array($ids) || !$ids || count($ids) > 25) redirect($back);
+    foreach ($ids as $value) {
+        if (!is_string($value) || !preg_match('/^[1-9][0-9]{0,9}$/D', $value)) redirect($back);
+    }
+    $ids = array_unique($ids);
+    sort($ids, SORT_NUMERIC);
+    $deleted = 0;
+    try {
+        db()->beginTransaction();
+        // Lock each parent before checking dependent rows to prevent cascading deletes.
+        $reviews = q("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='company_reviews'")->fetchColumn();
+        foreach ($ids as $companyId) {
+            $company = q("SELECT name FROM companies WHERE id=? AND status='rejected' FOR UPDATE", [$companyId])->fetch();
+            if (!$company || q('SELECT 1 FROM jobs WHERE company_id=? LIMIT 1 FOR UPDATE', [$companyId])->fetchColumn()) continue;
+            if ($reviews && q('SELECT 1 FROM company_reviews WHERE company_id=? LIMIT 1 FOR UPDATE', [$companyId])->fetchColumn()) continue;
+            if (q("DELETE FROM companies WHERE id=? AND status='rejected'", [$companyId])->rowCount()) {
+                log_activity('company_deleted', 'Deleted rejected company #' . $companyId . ' ' . $company['name']);
+                ++$deleted;
+            }
+        }
+        db()->commit();
+        $skipped = count($ids) - $deleted;
+        flash($deleted ? 'success' : 'error', 'Rejected companies deleted: ' . $deleted . ($skipped ? '. Protected or changed records skipped: ' . $skipped : ''));
+    } catch (Throwable $ex) {
+        if (db()->inTransaction()) db()->rollBack();
+        flash('error', 'Deletion failed. Refresh the list and try again.');
+    }
+    redirect($back);
+}
+
 // A bulk decision must never overwrite a review made since the list was opened.
 $bulk = isset($_POST['ids']);
 $ids = [$id];

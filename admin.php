@@ -282,20 +282,40 @@ include __DIR__ . '/includes/header.php';
     $total = (int)q('SELECT COUNT(*) FROM companies c JOIN users u ON u.id=c.user_id WHERE ' . implode(' AND ', $w), $p)->fetchColumn();
     $page = min($page, max(1, (int)ceil($total / $per)));
     $off = ($page - 1) * $per;
-    $rows = q('SELECT c.*, u.name owner, u.email owner_email, u.is_banned, (SELECT COUNT(*) FROM jobs j WHERE j.company_id = c.id) jobs
+    $deleting = $filter === 'rejected';
+    $reviewSql = $deleting && q("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='company_reviews'")->fetchColumn()
+        ? 'EXISTS(SELECT 1 FROM company_reviews cr WHERE cr.company_id=c.id)' : '0';
+    $rows = q('SELECT c.*, u.name owner, u.email owner_email, u.is_banned, ' . $reviewSql . ' has_reviews, (SELECT COUNT(*) FROM jobs j WHERE j.company_id = c.id) jobs
                FROM companies c JOIN users u ON u.id = c.user_id WHERE ' . implode(' AND ', $w) . " ORDER BY FIELD(c.status,'pending','rejected','approved'), c.id DESC LIMIT $per OFFSET $off", $p)->fetchAll();
   ?>
     <h1>Companies</h1>
     <?= status_filter(labels()['company'], $filter, 'companies') ?>
     <form class="filter-bar card" method="get"><input type="hidden" name="tab" value="companies"><input type="hidden" name="status" value="<?= e($filter) ?>"><input type="search" name="q" value="<?= e($search) ?>" placeholder="Search company or email"><button class="btn">Search</button></form>
-    <?php if (in_array('pending', array_column($rows, 'status'), true)): ?>
+    <?php if ($deleting && $rows): ?>
+      <form class="bulk-bar" method="post" action="admin-action.php" id="delete-companies">
+        <?= csrf_field() ?>
+        <input type="hidden" name="type" value="company">
+        <input type="hidden" name="back" value="<?= e('admin.php?' . http_build_query($_GET)) ?>">
+        <input type="hidden" name="confirmed" value="">
+        <label><input type="checkbox" class="queue-check" data-bulk-all> Select all eligible on this page</label>
+        <span aria-live="polite" data-bulk-count>0 selected</span>
+        <button name="action" value="delete_rejected" class="btn btn-sm btn-outline" disabled>Delete selected</button>
+        <small style="flex-basis:100%">Only rejected companies without jobs or reviews can be deleted. Employer accounts stay active unless already suspended.</small>
+      </form>
+    <?php elseif (in_array('pending', array_column($rows, 'status'), true)): ?>
       <?= bulk_bar('company-page', 'company', 'companies') ?>
     <?php endif; ?>
     <div class="card table-wrap"><table class="table">
       <tr><th>Pick</th><th>Company</th><th>Owner</th><th>Jobs</th><th>Status</th><th>Contact visible</th><th></th></tr>
       <?php foreach ($rows as $r): ?>
         <tr>
-          <td><?= $r['status'] === 'pending' ? bulk_check('company-page', $r['id'], $r['name']) : '' ?></td>
+          <td>
+            <?php if ($deleting && $r['status'] === 'rejected'): ?>
+              <?= $r['jobs'] || $r['has_reviews'] ? '<small>Protected</small>' : bulk_check('delete-companies', $r['id'], $r['name']) ?>
+            <?php elseif ($r['status'] === 'pending'): ?>
+              <?= bulk_check('company-page', $r['id'], $r['name']) ?>
+            <?php endif; ?>
+          </td>
           <td><a href="company.php?id=<?= (int)$r['id'] ?>"><strong><?= e($r['name']) ?></strong></a><div class="small muted"><?= e($r['industry'] ?: '') ?> <?= e($r['location'] ?: '') ?></div></td>
           <td><?= e($r['owner']) ?><div class="small muted"><?= e($r['owner_email']) ?></div><?= $r['is_banned'] ? '<span class="badge">suspended</span>' : '' ?></td>
           <td><?= (int)$r['jobs'] ?></td>
@@ -500,6 +520,7 @@ include __DIR__ . '/includes/header.php';
 .bulk-bar label{cursor:pointer;font-weight:650}
 .bulk-bar [data-bulk-count]{color:#345789;margin-right:auto}
 .bulk-bar button:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
+.bulk-bar button[value=delete_rejected]{background:#b42335;color:white;border-color:#b42335}
 .bulk-bar button[value=reject]{color:#ac2031;border-color:#efbcc3;background:white}
 input.queue-check{width:18px;height:18px;cursor:pointer;accent-color:#1265db;flex-shrink:0}
 .table tr:has(.queue-check:checked),.queue-item:has(.queue-check:checked){background:#eff6ff}
@@ -512,6 +533,7 @@ document.querySelectorAll('form.bulk-bar').forEach(form => {
   const buttons = form.querySelectorAll('button');
   function update() {
     const n = items.filter(el => el.checked).length;
+    all.disabled = !items.length;
     all.checked = n > 0 && n === items.length;
     all.indeterminate = n > 0 && n < items.length;
     form.querySelector('[data-bulk-count]').textContent = n + ' of ' + items.length + ' selected';
@@ -525,6 +547,12 @@ document.querySelectorAll('form.bulk-bar').forEach(form => {
   items.forEach(el => el.addEventListener('change', update));
   form.addEventListener('submit', event => {
     const n = update();
+    if (form.id === 'delete-companies') {
+      const ok = n && confirm('Permanently delete ' + n + ' rejected company record(s)? Employer accounts will be kept. This cannot be undone.');
+      form.elements.confirmed.value = ok ? 'yes' : '';
+      if (!ok) event.preventDefault();
+      return;
+    }
     const verb = event.submitter?.value === 'approve' ? 'Approve' : 'Reject';
     if (!n || !event.submitter || !confirm(verb + ' selected ' + form.dataset.noun + ' (' + n + ')? Owners will be notified.')) event.preventDefault();
   });
