@@ -30,9 +30,9 @@ if ($path !== '') {
     $params[] = $topic[2];
 }
 if ($qtext !== '') {
-    $where[] = '(j.title LIKE ? OR j.description LIKE ? OR j.skills LIKE ?)';
+    $where[] = '(j.title LIKE ? OR j.description LIKE ? OR j.skills LIKE ? OR j.location LIKE ?)';
     $like = '%' . $qtext . '%';
-    array_push($params, $like, $like, $like);
+    array_push($params, $like, $like, $like, $like);
 }
 if ($cat) { $where[] = 'j.category_id = ?'; $params[] = $cat; }
 foreach (['job_kind' => $kind, 'budget_type' => $btype, 'experience' => $exp, 'location_type' => $loc] as $col => $val) {
@@ -64,9 +64,16 @@ if ($topic && !$filtered) $headExtra = job_breadcrumbs($heading, $canonical);
 include __DIR__ . '/includes/header.php';
 ?>
 <?php $hero = ['eyebrow' => 'Find work', 'title' => $heading, 'sub' => 'Jobs and freelance projects from approved companies. Apply free – no credits, no fees.']; if (isset($topic[3])) $hero['sub'] = $topic[3]; include __DIR__ . '/includes/page-hero.php'; ?>
+<form action="jobs.php" method="get" class="container m-only m-find">
+    <?= mobile_icon('search') ?><input type="search" name="q" value="<?= e($qtext) ?>" aria-label="Search jobs" placeholder="<?= e(t('Job title, skill or city')) ?>">
+    <?php foreach (['category'=>$cat,'job_kind'=>$kind,'experience'=>$exp,'location_type'=>$loc,'budget_type'=>$btype,'sort'=>$sort] as $key=>$value): if(!$value) continue; ?>
+    <input type="hidden" name="<?= $key ?>" value="<?= e($value) ?>">
+    <?php endforeach; ?><button><?= e(t('Search')) ?></button>
+</form>
 <section class="section">
   <div class="container browse-layout">
-    <aside>
+    <button type="button" class="m-only m-filter" aria-expanded="false" aria-controls="m-filters"><?= mobile_icon('filters') ?> <?= e(t('Filters')) ?><?= $filtered?' &middot; '.e(t('Edit')):'' ?> <?= mobile_icon('down') ?></button>
+    <aside id="m-filters">
       <form method="get" class="card filters">
         <?php if ($topic): ?><input type="hidden" name="topic" value="<?= e($path) ?>"><?php endif; ?>
         <label><?= e(t('Keyword')) ?><input type="search" name="q" value="<?= e($qtext) ?>" placeholder="Title, skill…"></label>

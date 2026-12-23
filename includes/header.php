@@ -37,11 +37,18 @@ function nav_active($file, $current) { return $file === $current ? ' class="acti
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..900&display=swap">
 <link rel="stylesheet" href="assets/css/style.css?v=15">
+<link rel="stylesheet" href="assets/css/mobile.css">
+<?php require_once __DIR__.'/mobile-ui.php'; ?>
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">
 <header class="site-header" id="site-header">
   <div class="container nav-wrap">
     <a href="index.php" class="brand"><img src="assets/img/logo.png" alt="<?= e(SITE_NAME) ?>" height="44" width="106" class="logo-color"><img src="assets/img/logo.png" alt="" height="44" width="106" class="logo-white" aria-hidden="true"></a>
+    <div class="m-only m-account">
+      <?php if ($navUser): ?>
+        <a href="notifications.php" aria-label="Notifications"><?= mobile_icon('bell') ?><?php if ($notifs): ?><b><?= (int)$notifs ?></b><?php endif; ?></a>
+      <?php else: ?><a class="m-login" href="login.php"><?= e(t('Log in')) ?></a><?php endif; ?>
+    </div>
     <a class="lang-switch" href="<?= e(lang_switch_url(current_lang() === 'hi' ? 'en' : 'hi')) ?>" title="Language"><?= current_lang() === 'hi' ? 'EN' : 'हिं' ?></a>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false">☰</button>
     <nav class="main-nav">

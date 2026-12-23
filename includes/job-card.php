@@ -1,5 +1,6 @@
 <?php /* Expects $job with cat_name, client_name, proposals */ ?>
 <article class="job-card">
+  <?php require __DIR__.'/mobile-job.php'; ?>
   <div class="job-card-top">
     <span class="tag tag-<?= e($job['job_kind']) ?>"><?= e(label('job_kind', $job['job_kind'])) ?></span>
     <span class="muted small"><?= e(time_ago($job['created_at'])) ?></span>

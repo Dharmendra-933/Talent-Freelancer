@@ -134,6 +134,7 @@ include __DIR__ . '/includes/header.php';
 ?>
 <section class="section">
   <nav class="container" aria-label="Breadcrumb"><a href="./">Home</a> / <a href="jobs.php">Jobs</a> / <?= e($job['title']) ?></nav>
+  <div class="container m-only m-job-links"><a href="jobs.php">&larr; <?= e(t('All jobs')) ?></a><?php if ($accepting && !$isOwner && !$myProposal && (!$me || is_seeker())): ?><a class="btn btn-sm" href="<?= e(url_job($job)) ?>#apply"><?= e(t('Apply now')) ?></a><?php endif; ?></div>
   <div class="container job-layout">
     <div>
       <?php if ($notPublic): ?>
@@ -159,8 +160,10 @@ include __DIR__ . '/includes/header.php';
         </div>
         <h1><?= e($job['title']) ?></h1>
         <p class="muted small">Posted <?= e(time_ago($job['created_at'])) ?> in <a href="jobs.php?category=<?= (int)$job['category_id'] ?>"><?= e($job['cat_name'] ?? 'Other') ?></a> · <?= (int)$job['views'] ?> views · <?= $proposalCount ?> proposals</p>
+        <?php [$mobileLabel,$mobileValue,$mobileUnit]=mobile_pay($job); ?>
         <div class="job-facts">
-          <div><span><?= e(t('Budget')) ?></span><strong><?= e(budget_label($job)) ?></strong><small><?= e(label('budget_type', $job['budget_type'])) ?></small></div>
+          <div class="m-only m-fact"><span><?= e(t($mobileLabel)) ?></span><strong><?= e($mobileValue) ?></strong><small><?= e($mobileUnit?'per '.$mobileUnit:label('budget_type',$job['budget_type'])) ?></small></div>
+          <div class="desktop-fact"><span><?= e(t('Budget')) ?></span><strong><?= e(budget_label($job)) ?></strong><small><?= e(label('budget_type', $job['budget_type'])) ?></small></div>
           <div><span><?= e(t('Experience')) ?></span><strong><?= e(label('experience', $job['experience'])) ?></strong></div>
           <div><span><?= e(t('Location')) ?></span><strong><?= e(label('location_type', $job['location_type'])) ?></strong><?php if ($job['location']): ?><small><?= e($job['location']) ?></small><?php endif; ?></div>
           <?php if ($job['deadline']): ?><div><span>Apply by</span><strong><?= e(date('d M Y', strtotime($job['deadline']))) ?></strong></div><?php endif; ?>

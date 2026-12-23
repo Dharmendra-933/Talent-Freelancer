@@ -41,6 +41,7 @@ $headExtra = '<script type="application/ld+json">' . json_encode([
 ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
 include __DIR__ . '/includes/header.php';
 ?>
+<?php require __DIR__.'/includes/mobile-home.php'; ?>
 <!-- ================= HERO ================= -->
 <section class="x-hero" id="top">
   <div class="x-hero-bg" aria-hidden="true">
@@ -125,7 +126,7 @@ include __DIR__ . '/includes/header.php';
 </section>
 
 <!-- ================= CATEGORIES ================= -->
-<section class="x-section">
+<section class="x-section m-categories" id="categories">
   <div class="container">
     <div class="x-head reveal">
       <span class="x-eyebrow"><?= e(t('Explore')) ?></span>
@@ -192,12 +193,13 @@ include __DIR__ . '/includes/header.php';
 </section>
 
 <!-- ================= LATEST JOBS ================= -->
-<section class="x-section">
+<section class="x-section m-latest">
   <div class="container">
     <div class="x-head x-head-row reveal">
       <div><span class="x-eyebrow"><?= e(t('Fresh today')) ?></span><h2><?= e(t('Latest opportunities')) ?></h2></div>
       <a href="jobs.php" class="x-btn x-btn-ghost"><?= e(t('View all jobs →')) ?></a>
     </div>
+    <div class="m-only m-heading"><h2><?= e(t('Latest jobs')) ?></h2><a href="jobs.php"><?= e(t('View all')) ?> &rarr;</a></div>
     <?php if (!$latest): ?>
       <div class="x-empty reveal"><span>🚀</span><h3>New jobs are on the way</h3><p>Companies are being reviewed right now. <a href="register.php?type=employer"><?= e(t('Register your company')) ?></a> to post the first job – it's free.</p></div>
     <?php else: ?>

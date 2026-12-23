@@ -19,6 +19,8 @@
     <div class="x-footer-bottom"><span>© <?= date('Y') ?> <?= e(SITE_NAME) ?>. Free for everyone, forever.</span><span>Made with ❤ for talent everywhere</span></div>
   </div>
 </footer>
+<?php require __DIR__.'/mobile-tabs.php'; ?>
+<script src="assets/js/mobile.js"></script>
 <script src="assets/js/app.js?v=7"></script>
 </body>
 </html>
