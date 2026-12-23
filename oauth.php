@@ -41,7 +41,7 @@ $tok = http_post_json($p['token'], ['grant_type' => 'authorization_code', 'code'
 $info = !empty($tok['access_token']) ? http_get_json($p['userinfo'], ['Authorization: Bearer ' . $tok['access_token']]) : null;
 $sub = $info['sub'] ?? null;
 $email = strtolower((string)($info['email'] ?? ''));
-if (!$sub || !filter_var($email, FILTER_VALIDATE_EMAIL) || (isset($info['email_verified']) && !$info['email_verified'] && $info['email_verified'] !== 'true')) {
+if (!$sub || !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($info['email_verified'] ?? null, [true, 'true'], true)) {
     flash('error', 'We could not get a verified email address from ' . ucfirst($name) . '. Please register with email instead.');
     redirect('register.php');
 }

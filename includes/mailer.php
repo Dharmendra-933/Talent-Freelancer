@@ -24,7 +24,7 @@ function email_layout($title, $bodyHtml, $ctaText = '', $ctaUrl = '')
         . '</div></body></html>';
 }
 
-function send_email($to, $subject, $html)
+function send_email($to, $subject, $html, $logBody = true)
 {
     $to = trim($to);
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
@@ -45,6 +45,7 @@ function send_email($to, $subject, $html)
         $ok = @mail($to, mail_encode($subject), mime_body($boundary, $text, $html), $headers);
         if (!$ok) { $status = 'failed'; $error = 'mail() returned false'; }
     }
+    if (!$logBody) return $status === 'sent';
     try {
         q('INSERT INTO email_log (to_email, subject, body, status, error) VALUES (?,?,?,?,?)', [$to, mb_substr($subject, 0, 255), $html, $status, $error]);
     } catch (Exception $ex) { /* logging must never break the page */ }

@@ -2,7 +2,15 @@
 require_once __DIR__ . '/includes/functions.php';
 if (current_user()) redirect(dashboard_url());
 
+require_once __DIR__ . '/includes/signup-otp.php';
 $errors = [];
+$verified = false;
+$pending = $_SESSION['signup_pending'] ?? null;
+if ($pending && $pending['until'] <= time()) {
+    unset($_SESSION['signup_pending'], $_SESSION['signup_code']);
+    $pending = null;
+}
+$checking = $pending && isset($_GET['verify']);
 $type = input('account_type', $_GET['type'] ?? 'seeker');
 if (!in_array($type, ['seeker', 'employer'], true)) $type = 'seeker';
 $f = [
@@ -13,26 +21,61 @@ $f = [
 
 if (is_post()) {
     verify_csrf();
-    $password = $_POST['password'] ?? '';
-    if (input('website_url') !== '') $errors[] = 'Spam detected.'; // honeypot
-    if (mb_strlen($f['name']) < 2 || mb_strlen($f['name']) > 100) $errors[] = 'Please enter your full name.';
-    if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Please enter a valid email address.';
-    if (strlen($password) < 8) $errors[] = 'Password must be at least 8 characters.';
-    if ($type === 'employer') {
-        if (mb_strlen($f['company_name']) < 2) $errors[] = 'Please enter your company name.';
-        if ($f['website'] !== '' && !preg_match('#^https?://#i', $f['website'])) $errors[] = 'Company website must start with http:// or https://';
-    }
-    if (empty($_POST['agree'])) $errors[] = 'Please accept the terms to continue.';
-    if (!$errors && !captcha_ok()) $errors[] = 'Please complete the security check.';
-    if (!$errors && rate_limited('register', 5, 3600)) $errors[] = 'Too many sign-ups from this session. Please try again later.';
-    if (!$errors && q('SELECT id FROM users WHERE email = ?', [strtolower($f['email'])])->fetch()) {
-        $errors[] = 'An account with this email already exists. Try logging in.';
-    }
+    if (isset($_GET['verify']) || isset($_POST['otp_action'])) {
+        if (!$pending || !hash_equals($pending['id'], input('signup_id'))) {
+            $errors[] = 'Registration session changed or expired. Please start again.';
+        } elseif (input('otp_action') === 'resend') {
+            $error = signup_send_code($pending['fields']['email']);
+            if ($error) $errors[] = $error;
+            else redirect('register.php?verify=1');
+        } elseif (input('otp_action') === 'check') {
+            $error = signup_check_code(input('code'));
+            if ($error) $errors[] = $error;
+            else {
+                $f = $pending['fields'];
+                $type = $pending['type'];
+                $passwordHash = $pending['password_hash'];
+                unset($_SESSION['signup_pending']);
+                if (q('SELECT id FROM users WHERE email = ?', [$f['email']])->fetch()) {
+                    $checking = false;
+                    $errors[] = 'Account already exists. Please log in.';
+                } else $verified = true;
+            }
+        }
+    } else {
+        $password = $_POST['password'] ?? '';
+        if (input('website_url') !== '') $errors[] = 'Spam detected.'; // honeypot
+        if (mb_strlen($f['name']) < 2 || mb_strlen($f['name']) > 100) $errors[] = 'Please enter your full name.';
+        if (strlen($f['email']) > 190 || !filter_var($f['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Please enter a valid email address.';
+        if (strlen($password) < 8) $errors[] = 'Password must be at least 8 characters.';
+        if ($type === 'employer') {
+            if (mb_strlen($f['company_name']) < 2) $errors[] = 'Please enter your company name.';
+            if ($f['website'] !== '' && !preg_match('#^https?://#i', $f['website'])) $errors[] = 'Company website must start with http:// or https://';
+        }
+        if (empty($_POST['agree'])) $errors[] = 'Please accept the terms to continue.';
+        if (!$errors && !captcha_ok()) $errors[] = 'Please complete the security check.';
+        if (!$errors && rate_limited('register', 5, 3600)) $errors[] = 'Too many sign-ups from this session. Please try again later.';
+        if (!$errors && q('SELECT id FROM users WHERE email = ?', [strtolower($f['email'])])->fetch()) {
+            $errors[] = 'An account with this email already exists. Try logging in.';
+        }
 
-    if (!$errors) {
+        if (!$errors) {
+            $f['email'] = strtolower($f['email']);
+            $error = signup_send_code($f['email']);
+            if ($error) $errors[] = $error;
+            else {
+                $_SESSION['signup_pending'] = [
+                    'id' => bin2hex(random_bytes(16)), 'until' => time()+1800,
+                    'type' => $type, 'fields' => $f, 'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                ];
+                redirect('register.php?verify=1');
+            }
+        }
+    }
+    if ($verified) {
         db()->beginTransaction();
-        q('INSERT INTO users (name, email, password_hash, account_type, phone, location) VALUES (?,?,?,?,?,?)', [
-            $f['name'], strtolower($f['email']), password_hash($password, PASSWORD_DEFAULT), $type,
+        q('INSERT INTO users (name, email, password_hash, account_type, phone, location, email_verified_at) VALUES (?,?,?,?,?,?,NOW())', [
+            $f['name'], strtolower($f['email']), $passwordHash, $type,
             mb_substr($f['phone'], 0, 30) ?: null, mb_substr($f['location'], 0, 100) ?: null,
         ]);
         $newId = (int)db()->lastInsertId();
@@ -53,7 +96,6 @@ if (is_post()) {
         db()->commit();
         session_regenerate_id(true);
         $_SESSION['uid'] = $newId;
-        send_verification_email(['id' => $newId, 'name' => $f['name'], 'email' => strtolower($f['email'])]);
         if ($type === 'employer') {
             flash('success', 'Welcome! Complete your company profile. Our team will review and approve your company shortly.');
             redirect('company-edit.php');
@@ -63,7 +105,9 @@ if (is_post()) {
     }
 }
 
+if ($checking) $type = $pending['type'];
 $pageTitle = $type === 'employer' ? 'Register your company' : 'Create your free profile';
+if ($checking) $pageTitle = 'Verify your email';
 include __DIR__ . '/includes/header.php';
 ?>
 <section class="auth">
@@ -83,6 +127,20 @@ include __DIR__ . '/includes/header.php';
   </div>
   <div class="auth-form">
   <div class="auth-card auth-card-wide">
+    <?php if ($checking): ?>
+    <h1>Verify your email</h1>
+    <p>Enter the 6-digit code sent to <strong><?= e($pending['fields']['email']) ?></strong>. It expires in 10 minutes.</p>
+    <?php foreach ($errors as $er): ?><div role="alert" class="alert alert-error"><?= e($er) ?></div><?php endforeach; ?>
+    <form class="form" method="post" action="register.php?verify=1">
+      <?= csrf_field() ?>
+      <input type="hidden" name="signup_id" value="<?= e($pending['id']) ?>">
+      <label>Email OTP<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+      <button class="btn btn-block" name="otp_action" value="check">Verify and create account</button>
+      <button class="btn btn-outline btn-block" name="otp_action" value="resend" formnovalidate>Resend code</button>
+      <small>Wait 60 seconds before requesting another code. Check your spam folder too.</small>
+      <a href="register.php?type=<?= e($type) ?>">Change email or start again</a>
+    </form>
+    <?php else: ?>
     <h1><?= $type === 'employer' ? 'Register your company' : 'Create your free account' ?></h1>
     <p class="muted">100% free for everyone. Unlimited job posts, unlimited applications, free profile views.</p>
     <div class="type-switch">
@@ -117,9 +175,10 @@ include __DIR__ . '/includes/header.php';
       <input type="text" name="website_url" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <?= captcha_widget() ?>
       <label class="check"><input type="checkbox" name="agree" value="1"> I agree to the <a href="terms.php" target="_blank"><?= e(t('Terms')) ?></a> and <a href="privacy.php" target="_blank">Privacy Policy</a></label>
-      <button class="btn btn-block" type="submit"><?= $type === 'employer' ? 'Register company' : 'Create account' ?></button>
+      <button class="btn btn-block" type="submit">Send email OTP</button>
     </form>
     <?php if ($type === 'employer'): ?><p class="center small muted">Your phone and email stay hidden on your company page unless you choose to show them.</p><?php endif; ?>
+    <?php endif; ?>
     <p class="center small">Already a member? <a href="login.php"><?= e(t('Log in')) ?></a></p>
   </div>
   </div>
