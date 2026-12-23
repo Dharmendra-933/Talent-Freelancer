@@ -18,7 +18,7 @@ if (is_post()) {
                 throw new InvalidArgumentException('Enter a GA4 measurement ID beginning with G-.');
             }
             q("INSERT INTO settings(name,value) VALUES ('ga4_id',?) ON DUPLICATE KEY UPDATE value=?", [$measurement,$measurement]);
-            flash('success', $measurement ? 'Analytics ID saved. Tracking requires visitor consent.' : 'Analytics disabled.');
+            flash('success', $measurement ? 'Analytics ID saved. Tracking remains paused.' : 'Analytics disabled.');
             redirect('seo-admin.php');
         }
         if (input('action') === 'metadata' && isset($pages[input('target')])) {
@@ -90,11 +90,11 @@ include __DIR__.'/includes/header.php';
     <?php if ($customPages): ?><p>Saved custom settings apply to <?= e(implode(', ', $customPages)) ?>.</p><?php endif; ?>
   </section>
   <details class="card">
-    <summary>Google Analytics 4 &middot; <?= analytics_measurement_id() ? 'ID configured' : 'Off' ?></summary>
+    <summary>Google Analytics 4 (paused) &middot; <?= analytics_measurement_id() ? 'ID configured' : 'Off' ?></summary>
     <form method="post" class="form">
       <?= csrf_field() ?><input type="hidden" name="action" value="analytics">
       <label>Web stream measurement ID<input type="text" name="measurement" maxlength="18" placeholder="G-XXXXXXXXXX" value="<?= e(analytics_measurement_id()) ?>"></label>
-      <p>Only consenting visitors on public pages are measured. Clear the ID to disable tracking.</p>
+      <p>Tracking is paused. Saving an ID only stores the setting.</p>
       <button class="btn">Save Analytics settings</button>
     </form>
   </details>

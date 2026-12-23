@@ -139,18 +139,10 @@
   var lf = document.getElementById('login-form');
   if (lf) lf.addEventListener('submit', function () { var b = lf.querySelector('.lf-submit'); b.classList.add('loading'); b.disabled = true; });
 
-  // PWA: register service worker + install button
+  // PWA: register service worker
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
   }
-  var deferredPrompt = null, installBtn = document.getElementById('install-app');
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; if (installBtn) installBtn.hidden = false; });
-  if (installBtn) installBtn.addEventListener('click', function () {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.finally(function () { deferredPrompt = null; installBtn.hidden = true; });
-  });
-
   // Copy-link share button
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {

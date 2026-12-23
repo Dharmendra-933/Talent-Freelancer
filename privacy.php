@@ -16,8 +16,8 @@ include __DIR__ . '/includes/header.php';
     </ul>
     <h3>Optional social promotion</h3>
     <p>Your banner preview is private. If you request promotion, our team reviews the saved banner and caption for public sharing on the specified Facebook Page. We retain your selections, consent time, review status and delivery reference to manage that request. Student promotion is for adults and excludes photos and contact details. Withdraw from your banner page or contact us to request removal. Copies made by other people can remain outside our control.</p>
-    <h3>Optional analytics</h3>
-    <p>When enabled, Google Analytics loads only after you allow analytics. Google receives public page addresses, device information and online identifiers to measure visits. We store your choice in this browser. Use Analytics preferences in the footer to stop future measurement. You can clear existing cookies in your browser.</p>
+    <h3>Analytics</h3>
+    <p>Google Analytics is disabled. You can clear previously stored cookies in your browser.</p>
     <h3>How we use it</h3>
     <p>To measure visits with permission and run the marketplace, we show your profile and jobs, send notifications, prevent abuse, and reply to support requests. We do not sell your data.</p>
     <h3>What is public</h3>

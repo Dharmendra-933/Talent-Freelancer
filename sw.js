@@ -1,7 +1,7 @@
 /* Talent Freelancer service worker: installable app + offline fallback.
    Pages are always fetched fresh (network-first); static assets are cached. */
-const CACHE = 'tf-v2';
-const ASSETS = ['/offline.html', '/assets/css/style.css?v=15', '/assets/js/app.js?v=6', '/assets/img/logo.png', '/assets/img/icon-192.png'];
+const CACHE = 'tf-v3';
+const ASSETS = ['/offline.html', '/assets/css/style.css?v=15', '/assets/js/app.js?v=7', '/assets/img/logo.png', '/assets/img/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
