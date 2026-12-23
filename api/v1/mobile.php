@@ -38,9 +38,21 @@ try {
             $user['resume']=!empty($me['resume']);
             $user['verify']=needs_verification();
             $user['unread']=(int)notif_count();
+            $user['views']=(int)($me['profile_views']??0);
+            $user['email_alerts']=!empty($me['email_notifications']);
+            $user['saved']=array_map('intval',q('SELECT job_id FROM saved_jobs WHERE user_id=?',[$id])->fetchAll(PDO::FETCH_COLUMN));
+            $user['applied']=array_map('intval',q('SELECT job_id FROM proposals WHERE freelancer_id=?',[$id])->fetchAll(PDO::FETCH_COLUMN));
         }
         mobile_reply(['csrf'=>csrf_token(),'user'=>$user,'captcha'=>captcha_enabled(),
             'notices'=>isset($_SERVER['HTTP_X_TF_APP']) ? get_flashes() : []]);
+    }
+    if ($op==='guides') {
+        require_once __DIR__.'/../../includes/guides.php';
+        $articles=[];
+        foreach (career_guides() as $guide) {
+            $articles[]=array_intersect_key($guide,array_flip(['title','summary','body']));
+        }
+        mobile_reply(['rows'=>$articles]);
     }
     if ($op==='job') {
         $row=q("SELECT j.id,j.title,j.description,j.skills,j.location,j.location_type,j.experience,j.job_kind,
@@ -49,12 +61,23 @@ try {
             WHERE j.id=? AND ".active_job_sql(),[(int)input('id')])->fetch();
         if (!$row) mobile_fail('This opening is no longer available.',404);
         $row['budget']=budget_label($row);
+        $row['similar']=q("SELECT j.id,j.title,c.name company FROM jobs j JOIN users u ON u.id=j.client_id
+            LEFT JOIN companies c ON c.id=j.company_id AND c.status='approved'
+            JOIN jobs original ON original.id=?
+            WHERE j.id<>original.id AND (j.title=original.title OR j.category_id=original.category_id)
+            AND ".active_job_sql()." ORDER BY (j.title=original.title) DESC,(j.experience=original.experience) DESC,j.id DESC LIMIT 4",[$row['id']])->fetchAll();
         $row['saved']=$id && (bool)q('SELECT 1 FROM saved_jobs WHERE job_id=? AND user_id=?',[$row['id'],$id])->fetchColumn();
         $row['applied']=$id && (bool)q('SELECT 1 FROM proposals WHERE job_id=? AND freelancer_id=?',[$row['id'],$id])->fetchColumn();
         mobile_reply($row);
     }
     if (!$me) mobile_fail('Please log in again.',401);
     if (!is_seeker() && !is_employer()) mobile_fail('Use a student or employer account.',403);
+    if ($op==='alerts') {
+        require_once __DIR__.'/../../includes/alerts.php';
+        $rows=q('SELECT id,keywords,category_id,job_kind,location_type,created_at,last_sent_at FROM job_alerts WHERE user_id=? ORDER BY id DESC',[$id])->fetchAll();
+        foreach ($rows as $i=>$a) $rows[$i]['label']=alert_label($a);
+        mobile_reply(['rows'=>$rows]);
+    }
     if ($op==='saved') {
         mobile_reply(['rows'=>q("SELECT j.id,j.title,j.location FROM saved_jobs s JOIN jobs j ON j.id=s.job_id
              JOIN users u ON u.id=j.client_id WHERE s.user_id=? AND ".active_job_sql()." ORDER BY s.created_at DESC",[$id])->fetchAll()]);

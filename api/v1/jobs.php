@@ -20,20 +20,26 @@ try {
     }
     $query = mb_substr(input('q'), 0, 80);
     if ($query !== '') {
-        $where .= " AND LOCATE(?, CONCAT_WS(' ',j.title,c.name,j.location,j.location_type)) > 0";
+        $where .= " AND LOCATE(?, CONCAT_WS(' ',j.title,c.name,j.location,j.location_type,j.skills,cat.name)) > 0";
         $params[] = $query;
     }
+    $limit = input('batch')==='100' ? 100 : 20;
     $rows = q("SELECT j.id,j.title,c.name AS company,j.location,j.location_type AS mode,
+                      j.job_kind,j.experience,j.skills,j.description,j.created_at,cat.name category,
                       j.budget_min,j.budget_max,j.budget_type
                FROM jobs j JOIN users u ON u.id=j.client_id
+               LEFT JOIN categories cat ON cat.id=j.category_id
                LEFT JOIN companies c ON c.id=j.company_id AND c.status='approved'
-               WHERE $where ORDER BY j.id DESC LIMIT 21", $params)->fetchAll(PDO::FETCH_ASSOC);
-    $more = count($rows) > 20;
+               WHERE $where ORDER BY j.id DESC LIMIT ".($limit+1), $params)->fetchAll(PDO::FETCH_ASSOC);
+    $more = count($rows) > $limit;
     if ($more) array_pop($rows);
     $jobs = [];
     foreach ($rows as $r) {
+        $pay=salary_from_description($r['description'])['value']??null;
         $jobs[] = ['id'=>(int)$r['id'],'title'=>$r['title'],'company'=>$r['company']??'',
             'location'=>$r['mode']==='remote'?'Remote':($r['location']??''),
+            'mode'=>$r['mode'],'kind'=>$r['job_kind'],'level'=>$r['experience'],'skills'=>$r['skills']??'',
+            'category'=>$r['category']??'','posted'=>str_replace(' ','T',$r['created_at']).'Z','pay'=>$pay,
             'budget'=>budget_label($r)];
     }
     echo json_encode(['jobs'=>$jobs,'next'=>$more?(int)end($rows)['id']:null], JSON_THROW_ON_ERROR);
