@@ -171,7 +171,7 @@ include __DIR__ . '/includes/header.php';
       <span class="status status-pr-<?= e($me['profile_status']) ?>">Profile: <?= e(label('profile', $me['profile_status'])) ?></span>
     </div>
     <div class="actions">
-      <a href="banners.php" class="btn btn-glass">Welcome banner</a>
+
       <a href="jobs.php" class="btn">Find jobs</a>
       <a href="profile-edit.php" class="btn btn-glass">Edit profile</a>
     </div>
@@ -179,13 +179,6 @@ include __DIR__ . '/includes/header.php';
 </section>
 <section class="section section-tight">
   <div class="container">
-    <?php require_once __DIR__.'/includes/banner/render.php'; if (banner_ready()): ?>
-    <a class="card" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap" href="banners.php">
-      <img width="112" height="112" style="border-radius:12px" src="banners.php?thumbnail=1" alt="Private welcome banner">
-      <div class="grow"><h3>Your welcome banner</h3><p class="muted">Personalize a private design and download it. Nothing is posted automatically.</p></div>
-      <span class="btn btn-outline">View banner</span>
-    </a>
-    <?php endif; ?>
     <div class="card profile-builder-cta">
       <div class="grow">
         <h3>Your profile is <?= $pct ?>% complete</h3>

@@ -15,7 +15,7 @@ include __DIR__ . '/includes/header.php';
       <li>A session cookie needed to keep you logged in. We do not use advertising trackers.</li>
     </ul>
     <h3>Optional social promotion</h3>
-    <p>Your banner preview is private. If you request promotion, our team reviews the saved banner and caption for public sharing on the specified Facebook Page. We retain your selections, consent time, review status and delivery reference to manage that request. Student promotion is for adults and excludes photos and contact details. Withdraw from your banner page or contact us to request removal. Copies made by other people can remain outside our control.</p>
+    <p>Only site administrators can access the private banner tools. If you request promotion, our team reviews the saved banner and caption for public sharing on the specified Facebook Page. We retain your selections, consent time, review status and delivery reference to manage that request. Student promotion is for adults and excludes photos and contact details. Contact us to withdraw permission or request removal. Copies made by other people can remain outside our control.</p>
     <h3>Analytics</h3>
     <p>Google Analytics is disabled. You can clear previously stored cookies in your browser.</p>
     <h3>How we use it</h3>

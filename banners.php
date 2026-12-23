@@ -1,30 +1,17 @@
 <?php
 require_once __DIR__.'/includes/functions.php';
+require_admin();
 require_once __DIR__.'/includes/banner/social.php';
-require_login();
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex');
 if (is_post()) verify_csrf();
 $admin=is_admin();
 $id=(int)input('card');
-$jobId=(int)input('job');
 $noIndex=true;
 $row=null;
 $data=null;
 try {
     social_install();
-    if (!$admin && !$id && !is_post()) {
-        $kind=is_seeker() ? 'student' : 'job';
-        $source=$kind==='student' ? uid() : $jobId;
-        if (!$source || ($kind==='job' && !q('SELECT id FROM jobs WHERE id=? AND client_id=?',[$source,uid()])->fetchColumn())) {
-            http_response_code(404); exit('Not available');
-        }
-        $id=q('SELECT id FROM social_cards WHERE kind=? AND source_id=?',[$kind,$source])->fetchColumn();
-        if (!$id) {
-            q('INSERT INTO social_cards(kind,source_id,owner_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)',[$kind,$source,uid()]);
-            $id=(int)db()->lastInsertId();
-        }
-    }
     if (is_post()) {
         $ok=social_locked(function() use ($id,$admin) {
             if ($admin && ($_POST['action']??'')==='switch') {
