@@ -115,10 +115,10 @@ include __DIR__.'/includes/header.php';
     <a class="btn btn-outline" href="admin.php?tab=facebook">Manage Facebook connection</a>
     <a class="btn btn-outline" href="admin.php?tab=instagram">Instagram</a>
     <a class="btn btn-outline" href="admin.php?tab=linkedin">LinkedIn</a>
-    <p>Maximum 3 posts per day, at least 3 hours apart. Requires the scheduled worker.</p>
+    <p>Maximum 3 posts per day, at least 3 hours apart. Scheduler <?= social_worker_ready()?'ready':'inactive (no successful check in the last 30 minutes)' ?>.</p>
     <?php if (!banner_ready()): ?><p>GD with FreeType is required for previews.</p><?php endif; ?>
-    <?php if (social_page()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="switch">
-      <button class="btn btn-outline" name="enabled" value="<?= social_enabled()?0:1 ?>"><?= social_enabled()?'Pause posting':'Enable posting for approved banners' ?></button>
+    <?php if (social_page() || setting('social_enabled_for','')===TF_TARGET_PAGE): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="switch">
+      <button class="btn btn-outline" name="enabled" value="<?= setting('social_enabled_for','')===TF_TARGET_PAGE?0:1 ?>"><?= setting('social_enabled_for','')===TF_TARGET_PAGE?'Pause posting':'Enable posting for approved banners' ?></button>
     </form><?php endif; ?>
   </div>
   <?php if (banner_ready()): ?>

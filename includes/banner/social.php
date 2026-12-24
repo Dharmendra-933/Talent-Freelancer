@@ -126,7 +126,7 @@ function social_job_card($j,$id,$design)
 
 function social_digest($data,$row)
 {
-    return hash('sha256',json_encode([social_design($row),$row['kind'],social_page(),$data,hash_file('sha256',__DIR__.'/render.php'),
+    return hash('sha256',json_encode([social_design($row),$row['kind'],TF_TARGET_PAGE,$data,hash_file('sha256',__DIR__.'/render.php'),
         hash_file('sha256',__DIR__.'/../../assets/img/logo.png')],JSON_THROW_ON_ERROR));
 }
 
@@ -137,10 +137,19 @@ function social_valid($row)
     return $data && $authorized && hash_equals((string)$row['fingerprint'],social_digest($data,$row)) ? $data : null;
 }
 
+function social_worker_ready()
+{
+    if (!is_file(__DIR__.'/worker.php')) return false;
+    if (PHP_SAPI==='cli') return getenv('TF_SOCIAL_RELEASE')==='facebook-approved';
+    $age=time()-(int)setting('social_worker_at','0');
+    return $age>=0 && $age<=1800;
+}
+
 function social_page()
 {
-    if (!is_file(__DIR__.'/worker.php') || getenv('TF_SOCIAL_RELEASE')!=='facebook-approved') return '';
-    return tf_fb_ready() && tf_fb_token(tf_fb_record()) ? TF_TARGET_PAGE : '';
+    if (!social_worker_ready() || !tf_fb_ready()) return '';
+    try { return tf_fb_token(tf_fb_record()) ? TF_TARGET_PAGE : ''; }
+    catch (PDOException $e) { return ''; }
 }
 
 function social_content_key($data)
