@@ -61,7 +61,7 @@ $done = 0;
 foreach ($ids as $id) {
     switch ($type) {
         case 'company':
-            $c = q('SELECT * FROM companies WHERE id = ?', [$id])->fetch();
+            $c = q('SELECT c.*, u.email_verified_at AS owner_verified_at FROM companies c JOIN users u ON u.id=c.user_id WHERE c.id = ?', [$id])->fetch();
             if (!$c) break;
             if ($action === 'approve') {
                 if (!q("UPDATE companies SET status='approved', status_note=NULL, reviewed_by=?, reviewed_at=NOW() WHERE id=?" . $pending, [uid(), $id])->rowCount() && $bulk) break;
@@ -69,7 +69,7 @@ foreach ($ids as $id) {
                 log_activity('company_approved', 'Approved company: ' . $c['name'], 'company.php?id=' . $id);
             } elseif ($action === 'reject') {
                 if (!q("UPDATE companies SET status='rejected', status_note=?, reviewed_by=?, reviewed_at=NOW() WHERE id=?" . $pending, [$note ?: null, uid(), $id])->rowCount() && $bulk) break;
-                notify($c['user_id'], '❌ Your company "' . $c['name'] . '" was not approved.' . ($note ? ' Reason: ' . $note : '') . ' Please update and re-submit.', 'company-edit.php');
+                notify($c['user_id'], '❌ Your company "' . $c['name'] . '" was not approved.' . ($note ? ' Reason: ' . $note : '') . ' Please update and re-submit.', 'company-edit.php', !empty($c['owner_verified_at']));
                 log_activity('company_rejected', 'Rejected company: ' . $c['name'] . ($note ? " ($note)" : ''), 'company.php?id=' . $id);
             }
             $done++;

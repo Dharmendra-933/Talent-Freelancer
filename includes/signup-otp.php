@@ -27,8 +27,13 @@ function signup_send_code($email)
         return 'Verification is temporarily unavailable. Please try again later.';
     }
     $code = (string)random_int(100000, 999999);
-    $html = email_layout('Verify your email', '<p>Enter this registration code on Talent Freelancer.</p><h2>' . $code .
-        '</h2><p>It expires in 10 minutes. Never share it. If you did not request this code, ignore this email.</p>');
+    // Registration is transactional. Keep marketing, remote assets and settings links out.
+    $html = '<!doctype html><html lang="en"><body style="font:16px/1.5 Arial,sans-serif;color:#172b48">'
+        . '<p>Use this code to finish creating your Talent Freelancer account.</p>'
+        . '<h2>' . $code . '</h2>'
+        . '<p>This code expires in 10 minutes. Do not share it with anyone.</p>'
+        . '<p>If you did not request this code, you can ignore this email.</p>'
+        . '</body></html>';
     try {
         $sent = send_email($email, $subject, $html, false);
     } catch (Throwable $ex) {
